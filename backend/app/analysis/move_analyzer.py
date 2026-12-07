@@ -14,7 +14,7 @@ from app.analysis.eval_cache import EvalCache
 from app.analysis.game_stats import compute_game_stats
 from app.analysis.phases import phase_for
 from app.core.chess_utils import board_from_fen, fen_key
-from app.core.config import settings
+from app.core.config import AnalysisConfig, settings
 from app.core.types import EngineLine, EvalScore
 from app.core.winprob import (
     classify,
@@ -73,7 +73,9 @@ def run(
             pool.close()
 
 
-def _analyse_game(session: Session, game: Game, cache: EvalCache, depth: int, cfg) -> None:
+def _analyse_game(
+    session: Session, game: Game, cache: EvalCache, depth: int, cfg: AnalysisConfig
+) -> None:
     moves = list(session.scalars(select(Move).where(Move.game_id == game.id).order_by(Move.ply)))
     if not moves:
         return

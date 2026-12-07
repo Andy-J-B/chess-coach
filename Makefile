@@ -31,11 +31,11 @@ test-engine:
 	cd $(BACKEND) && .venv/bin/pytest -q -m engine
 
 lint:
-	cd $(BACKEND) && .venv/bin/ruff check app tests && .venv/bin/ruff format --check app tests
-	cd $(BACKEND) && .venv/bin/mypy app/core app/db
+	cd $(BACKEND) && .venv/bin/ruff check app tests scripts && .venv/bin/ruff format --check app tests scripts
+	cd $(BACKEND) && .venv/bin/mypy app/core app/db app/tagging app/api app/jobs
 
 format:
-	cd $(BACKEND) && .venv/bin/ruff format app tests && .venv/bin/ruff check --fix app tests
+	cd $(BACKEND) && .venv/bin/ruff format app tests scripts && .venv/bin/ruff check --fix app tests scripts
 
 seed-demo:
 	cd $(BACKEND) && .venv/bin/python -m scripts.seed_demo

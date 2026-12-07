@@ -1,0 +1,172 @@
+"""API request/response models (docs/07 §B)."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+from app.core.types import (
+    AttemptResult,
+    Classification,
+    CoachExplanation,
+    EvalScore,
+    ScenarioGoal,
+    ScenarioType,
+    SkillDimensionScore,
+    WeaknessItem,
+)
+
+Color = str
+
+
+class SyncRequest(BaseModel):
+    max_games: int = Field(default=50, ge=1, le=500)
+    months: int = Field(default=3, ge=1, le=24)
+    time_classes: list[str] | None = None
+
+
+class SyncResponse(BaseModel):
+    job_id: int
+
+
+class JobOut(BaseModel):
+    id: int
+    status: str
+    stage: str | None = None
+    progress: float
+    error: str | None = None
+    finished_at: datetime | None = None
+
+
+class GameSummary(BaseModel):
+    id: int
+    url: str | None = None
+    end_time: datetime | None = None
+    time_class: str | None = None
+    time_control: str | None = None
+    user_color: Color
+    opponent: str | None = None
+    user_rating: int | None = None
+    opponent_rating: int | None = None
+    result: str | None = None
+    accuracy_user: float | None = None
+    blunders_user: int | None = None
+    opening_name: str | None = None
+
+
+class GameList(BaseModel):
+    items: list[GameSummary]
+    next_cursor: str | None = None
+
+
+class TagOut(BaseModel):
+    tag: str
+    role: str
+    details: dict[str, Any] = Field(default_factory=dict)
+
+
+class MoveOut(BaseModel):
+    id: int
+    ply: int
+    color: Color
+    san: str
+    uci: str
+    fen_before: str
+    fen_after: str
+    eval: EvalScore | None = None
+    win_before: float | None = None
+    win_after: float | None = None
+    win_loss: float | None = None
+    accuracy: float | None = None
+    classification: Classification | None = None
+    phase: str | None = None
+    clock_ms_after: int | None = None
+    time_spent_ms: int | None = None
+    is_user_move: bool = False
+    best_uci: str | None = None
+    best_san: str | None = None
+    tags: list[TagOut] = Field(default_factory=list)
+
+
+class GameDetail(GameSummary):
+    pgn: str
+    analysis_depth: int | None = None
+    moves: list[MoveOut]
+
+
+class SkillsResponse(BaseModel):
+    scope: str
+    computed_at: datetime | None = None
+    window_games: int | None = None
+    dimensions: list[SkillDimensionScore]
+
+
+class WeaknessesResponse(BaseModel):
+    scope: str
+    items: list[WeaknessItem]
+
+
+class ScenarioPublic(BaseModel):
+    id: int
+    fen: str
+    side_to_move: Color
+    scenario_type: ScenarioType
+    goal: ScenarioGoal
+    theme_tags: list[str]
+    difficulty: int
+    hint_levels: int
+    source_game_id: int | None = None
+    source_ply: int | None = None
+
+
+class ScenarioGenerateRequest(BaseModel):
+    count: int = Field(default=20, ge=1, le=100)
+    focus_tags: list[str] | None = None
+
+
+class ScenarioGenerateResponse(BaseModel):
+    created: int
+
+
+class AttemptRequest(BaseModel):
+    moves_uci: list[str] = Field(default_factory=list)
+    time_ms: int | None = None
+    reveal: bool = False
+
+
+class HintResponse(BaseModel):
+    hint: str
+
+
+class HealthResponse(BaseModel):
+    status: str
+    db: bool
+    stockfish: bool
+
+
+class ProfileSummaryResponse(BaseModel):
+    summary: CoachExplanation
+
+
+__all__ = [
+    "AttemptRequest",
+    "AttemptResult",
+    "GameDetail",
+    "GameList",
+    "GameSummary",
+    "HealthResponse",
+    "HintResponse",
+    "JobOut",
+    "MoveOut",
+    "ProfileSummaryResponse",
+    "ScenarioGenerateRequest",
+    "ScenarioGenerateResponse",
+    "ScenarioPublic",
+    "SkillsResponse",
+    "SyncRequest",
+    "SyncResponse",
+    "TagOut",
+    "WeaknessesResponse",
+]

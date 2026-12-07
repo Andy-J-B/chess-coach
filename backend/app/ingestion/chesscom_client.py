@@ -146,7 +146,10 @@ class ChessComClient:
             return MonthResponse(etag=raw.etag, not_modified=True)
         if raw.status_code in {410, 301, 302} or not raw.json:
             return MonthResponse(etag=raw.etag)
-        games = [ChessComGame.model_validate(item) for item in raw.json.get("games", [])]
+        items = raw.json.get("games", [])
+        games = (
+            [ChessComGame.model_validate(item) for item in items] if isinstance(items, list) else []
+        )
         return MonthResponse(games=games, etag=raw.etag)
 
     async def get_player(self, username: str) -> dict[str, object]:
@@ -155,8 +158,9 @@ class ChessComClient:
 
 
 def _backoff(attempt: int) -> float:
-    base = min(8.0, 0.5 * (2**attempt))
-    return base + random.uniform(0, base * 0.25)
+    base: float = min(8.0, 0.5 * (2**attempt))
+    jitter: float = random.uniform(0, base * 0.25)
+    return base + jitter
 
 
 def _retry_after_seconds(value: str | None) -> float | None:

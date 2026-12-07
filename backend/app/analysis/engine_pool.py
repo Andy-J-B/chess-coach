@@ -11,6 +11,7 @@ import atexit
 import contextlib
 import shutil
 import threading
+from collections.abc import Mapping
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Protocol
@@ -31,7 +32,8 @@ _VERSION_CACHE: dict[str, str] = {}
 
 
 class EngineLike(Protocol):
-    version: str
+    @property
+    def version(self) -> str: ...
 
     def analyse(self, fen: str, depth: int, multipv: int) -> list[EngineLine]: ...
 
@@ -79,16 +81,18 @@ def _worker_analyse(task: EngineTask) -> list[EngineLine]:
         except chess.engine.EngineTerminatedError as exc:  # restart on crash
             last_error = exc
             key = _engine_key(path, threads, hash_mb)
-            engine = _ENGINES.pop(key, None)
-            if engine is not None:
+            stale: chess.engine.SimpleEngine | None = None
+            with contextlib.suppress(KeyError):
+                stale = _ENGINES.pop(key)
+            if stale is not None:
                 with contextlib.suppress(Exception):
-                    engine.close()
+                    stale.close()
             if attempt == 1:
                 raise
     raise RuntimeError(f"engine failed: {last_error}")
 
 
-def _info_to_line(info: dict[str, object], rank: int) -> EngineLine:
+def _info_to_line(info: Mapping[str, object], rank: int) -> EngineLine:
     score = info.get("score")
     if not isinstance(score, chess.engine.PovScore):
         return EngineLine(rank=rank, score=EvalScore(cp=0), pv_uci=[])

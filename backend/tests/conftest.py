@@ -8,14 +8,19 @@ that is rolled back afterwards.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
+from collections.abc import AsyncIterator, Iterator
 from urllib.parse import urlparse
 
+import httpx
 import psycopg
 import pytest
+from app.api.deps import SyncRateLimiter
+from app.api.main import app
+from app.api.routers import users as users_router
 from app.db.models import Base, Game, Move, User
+from app.db.session import get_session
 from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, sessionmaker
 
 
 def _test_database_url() -> str:
@@ -140,3 +145,39 @@ def simple_game(db: Session, user: User) -> Game:
         )
     db.flush()
     return g
+
+
+@pytest.fixture()
+async def api(engine) -> AsyncIterator[tuple[httpx.AsyncClient, sessionmaker[Session]]]:
+    """ASGI app wired to the test database inside one rolled-back transaction."""
+
+    connection = engine.connect()
+    transaction = connection.begin()
+    factory = sessionmaker(
+        bind=connection,
+        join_transaction_mode="create_savepoint",
+        expire_on_commit=False,
+        autoflush=False,
+    )
+
+    def override_get_session():
+        session = factory()
+        try:
+            yield session
+            session.commit()
+        except Exception:
+            session.rollback()
+            raise
+        finally:
+            session.close()
+
+    app.dependency_overrides[get_session] = override_get_session
+    users_router.limiter = SyncRateLimiter(1000)
+    transport = httpx.ASGITransport(app=app)
+    try:
+        async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
+            yield client, factory
+    finally:
+        app.dependency_overrides.pop(get_session, None)
+        transaction.rollback()
+        connection.close()

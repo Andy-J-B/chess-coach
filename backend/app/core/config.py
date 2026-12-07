@@ -92,6 +92,12 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     sql_echo: bool = False
 
+    # Job queue, docs/07.
+    job_poll_interval_s: float = 1.0
+    job_stale_timeout_s: int = 300
+    job_max_attempts: int = 3
+    sync_rate_limit_per_hour: int = 5
+
     @property
     def analysis(self) -> AnalysisConfig:
         return AnalysisConfig(

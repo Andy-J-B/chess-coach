@@ -34,7 +34,7 @@ class EvalCache:
         self.config = config or settings.analysis
         self.depth = depth or self.config.depth
         self.multipv = multipv
-        self.engine_version = engine_version or getattr(engine, "version", "unknown")
+        self.engine_version: str = str(engine_version or getattr(engine, "version", "unknown"))
         self.hits = 0
         self.misses = 0
         self.engine_calls = 0
