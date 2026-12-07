@@ -10,7 +10,6 @@ import chess
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.chess_utils import board_from_fen
 from app.core.config import settings
 from app.core.types import EvalScore
 from app.core.winprob import cp_loss
@@ -76,19 +75,3 @@ def _mean_accuracy(rows: list[Move]) -> float | None:
     if not values:
         return None
     return sum(values) / len(values)
-
-
-def endgame_type_at_first_endgame(session: Session, game_id: int) -> str | None:
-    """Plan 03 helper: material signature at the first endgame position."""
-
-    from app.analysis.phases import endgame_type
-
-    move = session.scalar(
-        select(Move)
-        .where(Move.game_id == game_id, Move.phase == "endgame")
-        .order_by(Move.ply)
-        .limit(1)
-    )
-    if move is None:
-        return None
-    return endgame_type(board_from_fen(move.fen_before))
