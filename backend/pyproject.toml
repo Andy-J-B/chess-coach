@@ -1,0 +1,72 @@
+[project]
+name = "chess-helper-backend"
+version = "0.1.0"
+description = "Deterministic chess analysis, weakness profiling and grounded coaching."
+requires-python = ">=3.12"
+dependencies = [
+  "alembic>=1.13",
+  "anthropic>=0.40",
+  "fastapi>=0.115",
+  "httpx>=0.27",
+  "orjson>=3.10",
+  "psycopg[binary]>=3.2",
+  "pydantic>=2.8",
+  "pydantic-settings>=2.4",
+  "python-chess>=1.999",
+  "slowapi>=0.1.9",
+  "sqlalchemy>=2.0.32",
+  "uvicorn[standard]>=0.30",
+]
+
+[project.optional-dependencies]
+dev = [
+  "factory-boy>=3.3",
+  "hypothesis>=6.108",
+  "mypy>=1.11",
+  "pytest>=8.2",
+  "pytest-asyncio>=0.23",
+  "respx>=0.21",
+  "ruff>=0.6",
+  "types-pyyaml>=6.0",
+  "pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["app*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+markers = [
+  "engine: needs a local Stockfish binary",
+  "integration: needs a PostgreSQL database",
+]
+filterwarnings = ["ignore::DeprecationWarning"]
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+src = ["app", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "RUF"]
+ignore = ["B008", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["E501", "SIM117"]
+"scripts/*" = ["E501"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = []
+ignore_missing_imports = true
+warn_unused_ignores = false
+
+[[tool.mypy.overrides]]
+module = ["tests.*", "alembic.*"]
+disallow_untyped_defs = false

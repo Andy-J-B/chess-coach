@@ -1,0 +1,53 @@
+SHELL := /bin/bash
+BACKEND := backend
+PY := $(BACKEND)/.venv/bin/python
+PIP := $(BACKEND)/.venv/bin/pip
+
+.PHONY: help venv install up down migrate test test-engine lint format seed-demo worker api frontend-install frontend-dev
+
+help:
+	@grep -E '^[a-zA-Z_-]+:' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
+
+venv:
+	python3 -m venv $(BACKEND)/.venv
+
+install: venv
+	$(PIP) install -U pip
+	$(PIP) install -e "./$(BACKEND)[dev]"
+
+up: ## start postgres
+	docker compose up -d db
+
+down:
+	docker compose down
+
+migrate:
+	cd $(BACKEND) && .venv/bin/alembic upgrade head
+
+test:
+	cd $(BACKEND) && .venv/bin/pytest -q
+
+test-engine:
+	cd $(BACKEND) && .venv/bin/pytest -q -m engine
+
+lint:
+	cd $(BACKEND) && .venv/bin/ruff check app tests && .venv/bin/ruff format --check app tests
+	cd $(BACKEND) && .venv/bin/mypy app/core app/db
+
+format:
+	cd $(BACKEND) && .venv/bin/ruff format app tests && .venv/bin/ruff check --fix app tests
+
+seed-demo:
+	cd $(BACKEND) && .venv/bin/python -m scripts.seed_demo
+
+worker:
+	cd $(BACKEND) && .venv/bin/python -m app.jobs.worker
+
+api:
+	cd $(BACKEND) && .venv/bin/uvicorn app.api.main:app --reload --port 8000
+
+frontend-install:
+	cd frontend && npm install
+
+frontend-dev:
+	cd frontend && npm run dev

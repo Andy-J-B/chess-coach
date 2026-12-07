@@ -55,3 +55,54 @@ Chess.com PubAPI (Monthly Archives / PGNs)
                  ├──► Coach Explainer (LLM grounded in eval + motif tags)
                  └──► Scenario Generator (Custom FENs + target move/goal)
 ```
+
+---
+
+## Quickstart
+
+Requires Docker, Python 3.12 and Node 20. Stockfish is only needed for real
+analysis (the demo seed and frontend mocks do not need it).
+
+```bash
+cp .env.example .env
+make install          # create backend/.venv and install deps
+make up               # start PostgreSQL on localhost:5433
+make migrate          # alembic upgrade head
+make seed-demo        # demo user: demo, 10 games, tags, skills, 8 drills
+make api              # http://localhost:8000/docs
+make worker           # background sync pipeline worker (second terminal)
+make frontend-install && make frontend-dev   # http://localhost:5173
+```
+
+Run the checks:
+
+```bash
+make test             # unit + integration (no Stockfish)
+make test-engine      # requires Stockfish
+make lint
+```
+
+Docker-only alternative: `docker compose up` (db + api + worker + frontend).
+
+## Repository layout
+
+```
+backend/app/core/       shared config, contracts, chess/winprob helpers
+backend/app/db/         SQLAlchemy models, session, repositories
+backend/app/ingestion/  Chess.com PubAPI + PGN replay
+backend/app/analysis/   Stockfish pool, eval cache, per-move analysis
+backend/app/tagging/    deterministic motif detectors + weakness profiles
+backend/app/scoring/    skill dimensions, baselines, confidence
+backend/app/scenarios/  engine-validated drills + spaced repetition
+backend/app/coach/      facts, prompts, strict validator, template fallback
+backend/app/jobs/       DB-backed queue, worker, pipeline
+backend/app/api/        FastAPI routers
+frontend/               React 18 + Vite + TypeScript UI
+docs/plans (docs/)      build plans 00–09
+progress/               per-plan build notes
+```
+
+See [`docs/architecture.md`](docs/architecture.md), [`docs/REFERENCES.md`](docs/REFERENCES.md)
+and [`CONTRIBUTING.md`](CONTRIBUTING.md). The deterministic-core rule:
+**the LLM explains verified facts, it never produces moves or evaluations.**
+

@@ -1,1 +1,33 @@
-docs
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+playwright-report/
+test-results/
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+
+# Local data
+*.sqlite3
+*.db
+.DS_Store
+
+# Generated API types (checked in separately as snapshot)
+frontend/src/api/schema.d.ts
