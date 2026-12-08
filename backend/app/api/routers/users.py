@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib
-from datetime import UTC, datetime
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -32,10 +31,11 @@ from app.core.types import (
     ScenarioType,
     SkillDimensionScore,
 )
-from app.db.models import Game, Scenario, ScenarioAttempt, SkillScore, User
+from app.db.models import Game, Scenario, SkillScore, User
 from app.db.repositories import get_or_create_user
 from app.db.session import get_session
 from app.jobs.queue import enqueue_single_flight
+from app.scenarios.srs import queue as scenario_queue_rows
 from app.tagging.weakness import compute_profile, load_profile
 
 router = APIRouter(tags=["users"])
@@ -174,33 +174,8 @@ def scenario_queue(
     session: Session = Depends(get_session),
 ) -> list[ScenarioPublic]:
     user = _user(session, username)
-    rows = list(
-        session.scalars(
-            select(Scenario)
-            .where(Scenario.user_id == user.id)
-            .order_by(Scenario.created_at.desc(), Scenario.id.desc())
-            .limit(max(limit * 4, limit))
-        )
-    )
-    latest: dict[int, ScenarioAttempt] = {}
-    if rows:
-        attempts = session.scalars(
-            select(ScenarioAttempt)
-            .where(ScenarioAttempt.scenario_id.in_([row.id for row in rows]))
-            .order_by(ScenarioAttempt.attempted_at.desc(), ScenarioAttempt.id.desc())
-        )
-        for attempt in attempts:
-            latest.setdefault(attempt.scenario_id, attempt)
-
-    def due_key(row: Scenario) -> tuple[datetime, int]:
-        attempt = latest.get(row.id)
-        return (
-            attempt.due_at if attempt and attempt.due_at else datetime.min.replace(tzinfo=UTC),
-            row.id,
-        )
-
-    rows.sort(key=due_key)
-    return [_public_scenario(row) for row in rows[:limit]]
+    rows = scenario_queue_rows(session, user.id, limit)
+    return [_public_scenario(row) for row in rows]
 
 
 def _coach_profile_summary(session: Session, user: User) -> CoachExplanation:

@@ -32,7 +32,7 @@ test-engine:
 
 lint:
 	cd $(BACKEND) && .venv/bin/ruff check app tests scripts && .venv/bin/ruff format --check app tests scripts
-	cd $(BACKEND) && .venv/bin/mypy app/core app/db app/tagging app/api app/jobs app/scoring
+	cd $(BACKEND) && .venv/bin/mypy app/core app/db app/tagging app/api app/jobs app/scoring app/scenarios
 
 format:
 	cd $(BACKEND) && .venv/bin/ruff format app tests scripts && .venv/bin/ruff check --fix app tests scripts
