@@ -1,0 +1,170 @@
+import { http, HttpResponse } from "msw";
+import type { components } from "@/api/schema";
+import {
+  DEMO_USERNAME,
+  explanationFor,
+  mockGameDetail,
+  mockGames,
+  mockScenarios,
+  mockSkills,
+  mockSummary,
+  mockWeaknesses,
+  nextJobState,
+  publicScenario,
+  resetMockState,
+} from "./data";
+
+const problem = (status: number, code: string, detail: string) =>
+  HttpResponse.json(
+    { type: `about:blank#${code}`, title: detail, status, detail, code },
+    { status },
+  );
+
+export const handlers = [
+  http.get("*/api/health", () => HttpResponse.json({ status: "ok", db: true, stockfish: true })),
+
+  http.post("*/api/users/:username/sync", ({ params }) => {
+    if (String(params.username).toLowerCase() === "unknown") {
+      return problem(404, "user_not_found", "Chess.com user not found");
+    }
+    resetMockState();
+    return HttpResponse.json({ job_id: 9001 }, { status: 202 });
+  }),
+
+  http.get("*/api/jobs/:jobId", () => HttpResponse.json(nextJobState())),
+
+  http.get("*/api/users/:username/games", ({ request }) => {
+    const url = new URL(request.url);
+    const timeClass = url.searchParams.get("time_class");
+    const result = url.searchParams.get("result");
+    const items = mockGames.filter(
+      (game) =>
+        (!timeClass || game.time_class === timeClass) && (!result || game.result === result),
+    );
+    return HttpResponse.json({ items, next_cursor: null });
+  }),
+
+  http.get("*/api/games/:gameId", ({ params }) => {
+    const id = Number(params.gameId);
+    const summary = mockGames.find((game) => game.id === id) ?? mockGames[0];
+    return HttpResponse.json({
+      ...mockGameDetail,
+      ...summary,
+      id,
+      pgn: mockGameDetail.pgn,
+      analysis_depth: 16,
+      moves: mockGameDetail.moves,
+    });
+  }),
+
+  http.get("*/api/users/:username/skills", ({ request }) => {
+    const scope = new URL(request.url).searchParams.get("scope") ?? "all";
+    const factor = scope === "all" ? 1 : scope === "rapid" ? 1.04 : 0.97;
+    return HttpResponse.json({
+      scope,
+      computed_at: "2026-12-01T19:00:00Z",
+      window_games: 10,
+      dimensions: mockSkills.map((dimension) => ({
+        ...dimension,
+        score: Math.round(dimension.score * factor),
+        baseline_score:
+          dimension.baseline_score === null || dimension.baseline_score === undefined
+            ? null
+            : Math.round(dimension.baseline_score * factor),
+      })),
+    });
+  }),
+
+  http.get("*/api/users/:username/weaknesses", ({ request }) => {
+    const scope = new URL(request.url).searchParams.get("scope") ?? "all";
+    return HttpResponse.json({ scope, items: mockWeaknesses });
+  }),
+
+  http.get("*/api/users/:username/summary", () => HttpResponse.json({ summary: mockSummary })),
+
+  http.get("*/api/users/:username/scenarios/queue", ({ request }) => {
+    const limit = Number(new URL(request.url).searchParams.get("limit") ?? 10);
+    return HttpResponse.json(mockScenarios.slice(0, limit).map(publicScenario));
+  }),
+
+  http.get("*/api/scenarios/:scenarioId", ({ params }) => {
+    const scenario = mockScenarios.find((item) => item.id === Number(params.scenarioId));
+    return scenario
+      ? HttpResponse.json(publicScenario(scenario))
+      : problem(404, "not_found", "Scenario not found");
+  }),
+
+  http.get("*/api/scenarios/:scenarioId/hint", ({ params, request }) => {
+    const scenario = mockScenarios.find((item) => item.id === Number(params.scenarioId));
+    if (!scenario) {
+      return problem(404, "not_found", "Scenario not found");
+    }
+    const level = new URL(request.url).searchParams.get("level") === "2" ? "level2" : "level1";
+    return HttpResponse.json({ hint: scenario.hint[level] });
+  }),
+
+  http.post("*/api/scenarios/:scenarioId/attempts", async ({ params, request }) => {
+    const scenario = mockScenarios.find((item) => item.id === Number(params.scenarioId));
+    if (!scenario) {
+      return problem(404, "not_found", "Scenario not found");
+    }
+    const body = (await request.json()) as components["schemas"]["AttemptRequest"];
+    const moves = body.moves_uci ?? [];
+    if (moves.length === 0 && !body.reveal) {
+      return problem(422, "validation_failed", "moves_uci must contain at least one move");
+    }
+    if (body.reveal) {
+      return HttpResponse.json({
+        correct: false,
+        accepted: false,
+        feedback: "Solution revealed. Replay it once slowly.",
+        done: true,
+        solution_pv: scenario.solution_pv_uci,
+        next_opponent_move: null,
+        box: 1,
+        due_at: new Date().toISOString(),
+      });
+    }
+
+    const correct = moves.every((move, index) => move === scenario.solution_pv_uci[index * 2]);
+    if (!correct) {
+      return HttpResponse.json({
+        correct: false,
+        accepted: true,
+        feedback: "Not best: this move gives up the advantage. Try again.",
+        done: false,
+        solution_pv: null,
+        next_opponent_move: null,
+        box: 1,
+        due_at: new Date().toISOString(),
+      });
+    }
+
+    const done = moves.length * 2 >= scenario.solution_pv_uci.length;
+    return HttpResponse.json({
+      correct: true,
+      accepted: true,
+      feedback: done
+        ? "Solved: that is the engine's main line."
+        : "Correct: that is one of the engine's top moves.",
+      done,
+      solution_pv: done ? scenario.solution_pv_uci : null,
+      next_opponent_move: done ? null : scenario.solution_pv_uci[moves.length * 2 - 1],
+      box: Math.min(5, moves.length + 1),
+      due_at: new Date().toISOString(),
+    });
+  }),
+
+  http.get("*/api/moves/:moveId/explanation", ({ params }) => {
+    const move =
+      mockGameDetail.moves.find((item) => item.id === Number(params.moveId)) ??
+      mockGameDetail.moves[10];
+    return HttpResponse.json(explanationFor(move));
+  }),
+
+  http.get("*/api/users/:username", ({ params }) =>
+    String(params.username).toLowerCase() === DEMO_USERNAME
+      ? HttpResponse.json({ username: DEMO_USERNAME })
+      : problem(404, "user_not_synced", "User has not been synced yet"),
+  ),
+];

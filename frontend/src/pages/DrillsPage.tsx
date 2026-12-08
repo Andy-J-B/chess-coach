@@ -1,0 +1,419 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Chess } from "chess.js";
+import { Link, useParams, useSearchParams } from "react-router-dom";
+import type { AttemptResult } from "@/api/client";
+import { useAttempt, useHint, useScenarioQueue } from "@/api/queries";
+import { Board } from "@/components/Board";
+import { ErrorBanner } from "@/components/ErrorBanner";
+import { Loading } from "@/components/Loading";
+import { TagChip } from "@/components/TagChip";
+
+function applyUci(fen: string, uci: string): string | null {
+  try {
+    const board = new Chess(fen);
+    board.move({ from: uci.slice(0, 2), to: uci.slice(2, 4), promotion: uci.slice(4, 5) || "q" });
+    return board.fen();
+  } catch {
+    return null;
+  }
+}
+
+function uciToSanLine(fen: string, moves: string[]): string[] {
+  const board = new Chess(fen);
+  return moves.map((uci) => {
+    try {
+      const move = board.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.slice(4, 5) || "q",
+      });
+      return move.san;
+    } catch {
+      return uci;
+    }
+  });
+}
+
+type Stats = {
+  solved: number;
+  attempts: number;
+  hints: number;
+  timeMs: number;
+  missed: string[];
+};
+
+const EMPTY_STATS: Stats = { solved: 0, attempts: 0, hints: 0, timeMs: 0, missed: [] };
+
+export function DrillsPage() {
+  const { username = "demo" } = useParams();
+  const [searchParams] = useSearchParams();
+  const focus = searchParams.get("focus");
+  const queue = useScenarioQueue(username);
+
+  const motif = focus?.split(":")[1]?.replace(/^(missed_|allowed_)/, "");
+  const all = queue.data ?? [];
+  const filtered = motif ? all.filter((scenario) => scenario.theme_tags.includes(motif)) : all;
+  const scenarios = filtered.length ? filtered : all;
+
+  const [index, setIndex] = useState(0);
+  const [fen, setFen] = useState<string | null>(null);
+  const [userMoves, setUserMoves] = useState<string[]>([]);
+  const [feedback, setFeedback] = useState<{ correct: boolean; text: string } | null>(null);
+  const [wrongCount, setWrongCount] = useState(0);
+  const [hint, setHint] = useState<string | null>(null);
+  const [hintLevel, setHintLevel] = useState(0);
+  const [done, setDone] = useState(false);
+  const [solution, setSolution] = useState<string[] | null>(null);
+  const [stats, setStats] = useState<Stats>(EMPTY_STATS);
+  const [finished, setFinished] = useState(false);
+  const [moveInput, setMoveInput] = useState("");
+  const startedAt = useRef(performance.now());
+  const scenarioId = useRef<number | null>(null);
+  const promptRef = useRef<HTMLHeadingElement | null>(null);
+  const attempt = useAttempt();
+  const hintMutation = useHint();
+
+  const scenario = scenarios[index];
+  scenarioId.current = scenario?.id ?? null;
+
+  useEffect(() => {
+    if (!scenario) {
+      return;
+    }
+    setFen(scenario.fen);
+    setUserMoves([]);
+    setFeedback(null);
+    setWrongCount(0);
+    setHint(null);
+    setHintLevel(0);
+    setDone(false);
+    setSolution(null);
+    setMoveInput("");
+    startedAt.current = performance.now();
+    promptRef.current?.focus();
+  }, [scenario]);
+
+  if (queue.isPending) {
+    return <Loading label="Loading drills" />;
+  }
+  if (queue.error) {
+    return (
+      <ErrorBanner message="Could not load the drill queue." onRetry={() => queue.refetch()} />
+    );
+  }
+  if (!scenario) {
+    return (
+      <div className="card mx-auto max-w-xl text-center">
+        <h1 className="text-xl font-semibold">No drills yet</h1>
+        <p className="mt-2 text-sm text-ink-muted">
+          Sync and analyse a few games, then generate drills from your weaknesses.
+        </p>
+        <Link to={`/u/${username}`} className="btn-primary mt-4">
+          Back to dashboard
+        </Link>
+      </div>
+    );
+  }
+
+  if (finished) {
+    const accuracy = stats.attempts ? Math.round((stats.solved / stats.attempts) * 100) : 0;
+    return (
+      <div className="card mx-auto max-w-2xl">
+        <h1 className="text-2xl font-bold">Session complete</h1>
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="rounded-xl border border-white/10 p-3">
+            <p className="text-xs text-ink-muted">Solved</p>
+            <p className="text-2xl font-bold">
+              {stats.solved}/{scenarios.length}
+            </p>
+          </div>
+          <div className="rounded-xl border border-white/10 p-3">
+            <p className="text-xs text-ink-muted">Attempt accuracy</p>
+            <p className="text-2xl font-bold">{accuracy}%</p>
+          </div>
+          <div className="rounded-xl border border-white/10 p-3">
+            <p className="text-xs text-ink-muted">Hints used</p>
+            <p className="text-2xl font-bold">{stats.hints}</p>
+          </div>
+          <div className="rounded-xl border border-white/10 p-3">
+            <p className="text-xs text-ink-muted">Avg time / scenario</p>
+            <p className="text-2xl font-bold">
+              {(stats.timeMs / 1000 / Math.max(1, scenarios.length)).toFixed(0)}s
+            </p>
+          </div>
+        </div>
+        <h2 className="mt-5 text-sm font-semibold">Themes missed</h2>
+        <div className="mt-2 flex flex-wrap gap-1">
+          {[...new Set(stats.missed)].filter(Boolean).map((theme) => (
+            <TagChip key={theme} tag={theme} />
+          ))}
+          {stats.missed.length === 0 ? (
+            <p className="text-sm text-ink-muted">None. Nice work.</p>
+          ) : null}
+        </div>
+        <div className="mt-5 flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={() => {
+              setIndex(0);
+              setStats(EMPTY_STATS);
+              setFinished(false);
+            }}
+          >
+            Practice again
+          </button>
+          <Link to={`/u/${username}`} className="btn-secondary">
+            Dashboard
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const boardFen = fen ?? scenario.fen;
+  const orientation = scenario.side_to_move === "black" ? "black" : "white";
+
+  const advance = () => {
+    const elapsed = performance.now() - startedAt.current;
+    setStats((current) => ({ ...current, timeMs: current.timeMs + elapsed }));
+    if (index + 1 >= scenarios.length) {
+      setFinished(true);
+    } else {
+      setIndex((value) => value + 1);
+    }
+  };
+
+  const onResult = (result: AttemptResult, nextMoves: string[]) => {
+    if (!result.correct) {
+      setWrongCount((count) => count + 1);
+      setFeedback({ correct: false, text: result.feedback });
+      setStats((current) => ({
+        ...current,
+        missed: [...new Set([...current.missed, scenario.theme_tags[0] ?? scenario.scenario_type])],
+      }));
+      return;
+    }
+
+    setUserMoves(nextMoves);
+    const afterUser = applyUci(boardFen, nextMoves[nextMoves.length - 1]);
+    if (afterUser) {
+      setFen(afterUser);
+    }
+    setFeedback({ correct: true, text: result.feedback });
+
+    if (result.done) {
+      setDone(true);
+      setSolution(result.solution_pv ?? null);
+      setStats((current) => ({ ...current, solved: current.solved + 1 }));
+      return;
+    }
+
+    if (result.next_opponent_move) {
+      const opponentMove = result.next_opponent_move;
+      const id = scenario.id;
+      window.setTimeout(() => {
+        if (scenarioId.current !== id) {
+          return;
+        }
+        const afterOpponent = applyUci(afterUser ?? boardFen, opponentMove);
+        if (afterOpponent) {
+          setFen(afterOpponent);
+        }
+      }, 350);
+    }
+  };
+
+  const submitUci = (uci: string) => {
+    if (done || attempt.isPending) {
+      return;
+    }
+    const nextMoves = [...userMoves, uci];
+    const elapsed = Math.round(performance.now() - startedAt.current);
+    attempt.mutate(
+      { scenarioId: scenario.id, movesUci: nextMoves, timeMs: elapsed },
+      { onSuccess: (result) => onResult(result, nextMoves) },
+    );
+  };
+
+  const playMove = (from: string, to: string) => {
+    if (done || attempt.isPending) {
+      return false;
+    }
+    try {
+      const board = new Chess(boardFen);
+      const move = board.move({ from, to, promotion: "q" });
+      submitUci(`${move.from}${move.to}${move.promotion ?? ""}`);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const onMoveInput = (event: FormEvent) => {
+    event.preventDefault();
+    const uci = moveInput.trim().toLowerCase();
+    if (uci.length < 4) {
+      return;
+    }
+    submitUci(uci);
+    setMoveInput("");
+  };
+
+  const requestHint = () => {
+    if (hintLevel >= 2) {
+      return;
+    }
+    const level = hintLevel === 0 ? 1 : 2;
+    hintMutation.mutate(
+      { scenarioId: scenario.id, level },
+      {
+        onSuccess: (data) => {
+          setHint(data.hint);
+          setHintLevel(level);
+          setStats((current) => ({ ...current, hints: current.hints + 1 }));
+        },
+      },
+    );
+  };
+
+  const reveal = () => {
+    attempt.mutate(
+      { scenarioId: scenario.id, movesUci: userMoves, reveal: true },
+      {
+        onSuccess: (result) => {
+          setDone(true);
+          setSolution(result.solution_pv ?? null);
+          setFeedback({ correct: false, text: result.feedback });
+        },
+      },
+    );
+  };
+
+  return (
+    <div className="space-y-5">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <Link to={`/u/${username}`} className="text-xs text-accent hover:underline">
+            ← Dashboard
+          </Link>
+          <h1 className="text-2xl font-bold">Drills</h1>
+          <p className="text-sm text-ink-muted">
+            Scenario {index + 1} of {scenarios.length}
+            {focus ? ` · focused on ${motif?.replaceAll("_", " ")}` : ""}
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-1">
+          {scenario.theme_tags.map((tag) => (
+            <TagChip key={tag} tag={tag} />
+          ))}
+          <span className="chip">difficulty {scenario.difficulty}/5</span>
+        </div>
+      </header>
+
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <section>
+          <Board
+            fen={boardFen}
+            orientation={orientation}
+            interactive={!done && !attempt.isPending}
+            onMove={playMove}
+            label="Drill board"
+          />
+        </section>
+
+        <aside className="space-y-4">
+          <div className="card">
+            <h2 ref={promptRef} tabIndex={-1} className="text-sm font-semibold outline-none">
+              Find the best move
+            </h2>
+            <p className="mt-1 text-xs text-ink-muted">
+              Goal: {scenario.goal.replaceAll("_", " ")}. Drag a piece or type a move.
+            </p>
+
+            <form className="mt-3 flex gap-2" onSubmit={onMoveInput}>
+              <label htmlFor="move-input" className="sr-only">
+                Move in UCI notation
+              </label>
+              <input
+                id="move-input"
+                value={moveInput}
+                onChange={(event) => setMoveInput(event.target.value)}
+                placeholder="e2e4"
+                className="w-full rounded-lg border border-white/15 bg-surface px-3 py-2 text-sm"
+                disabled={done}
+              />
+              <button type="submit" className="btn-primary" disabled={done || attempt.isPending}>
+                Play
+              </button>
+            </form>
+
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                onClick={requestHint}
+                disabled={hintLevel >= 2 || hintMutation.isPending}
+              >
+                {hintLevel === 0 ? "Hint" : hintLevel === 1 ? "Another hint" : "No more hints"}
+              </button>
+              {wrongCount >= 3 && !done ? (
+                <button type="button" className="btn-secondary text-xs" onClick={reveal}>
+                  Reveal solution
+                </button>
+              ) : null}
+              <span className="chip">hints {hintLevel}/2</span>
+            </div>
+
+            {hint ? (
+              <p
+                className="mt-3 rounded-lg border border-accent/30 bg-accent/5 p-2 text-sm"
+                role="note"
+              >
+                {hint}
+              </p>
+            ) : null}
+
+            {feedback ? (
+              <p
+                role="status"
+                className={`mt-3 rounded-lg border p-2 text-sm ${
+                  feedback.correct
+                    ? "border-success/40 bg-success/10 text-success"
+                    : "shake border-danger/40 bg-danger/10 text-danger"
+                }`}
+              >
+                {feedback.text}
+              </p>
+            ) : null}
+
+            {attempt.error ? (
+              <p className="mt-3 text-sm text-danger">Could not submit that move. Try again.</p>
+            ) : null}
+          </div>
+
+          {done ? (
+            <div className="card">
+              <h2 className="text-sm font-semibold">Solution</h2>
+              <ol className="mt-2 list-inside list-decimal text-sm">
+                {(solution ? uciToSanLine(scenario.fen, solution) : []).map((san, moveIndex) => (
+                  <li key={`${san}-${moveIndex}`}>{san}</li>
+                ))}
+              </ol>
+              <button type="button" className="btn-primary mt-3" onClick={advance}>
+                {index + 1 >= scenarios.length ? "Finish session" : "Next scenario"}
+              </button>
+            </div>
+          ) : null}
+
+          <div className="card text-xs text-ink-muted">
+            <p>
+              Solved {stats.solved} · attempts {stats.attempts} · hints {stats.hints}
+            </p>
+            <p className="mt-1">Keyboard: type a UCI move and press Enter.</p>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

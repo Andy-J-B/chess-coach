@@ -1,0 +1,114 @@
+import { useMutation, useQuery } from "@tanstack/react-query";
+import {
+  fetchGame,
+  fetchGames,
+  fetchHint,
+  fetchJob,
+  fetchMoveExplanation,
+  fetchScenarioQueue,
+  fetchSkills,
+  fetchSummary,
+  fetchWeaknesses,
+  generateScenarios,
+  submitAttempt,
+  syncUser,
+} from "./client";
+
+export function useSyncUser() {
+  return useMutation({ mutationFn: (username: string) => syncUser(username) });
+}
+
+export function useJob(jobId: number | null) {
+  return useQuery({
+    queryKey: ["job", jobId],
+    queryFn: () => fetchJob(jobId as number),
+    enabled: jobId !== null,
+    refetchInterval: (query) => {
+      const status = query.state.data?.status;
+      return status === "done" || status === "failed" ? false : 1500;
+    },
+  });
+}
+
+export function useGames(username: string, timeClass?: string) {
+  return useQuery({
+    queryKey: ["games", username, timeClass ?? "all"],
+    queryFn: () => fetchGames(username, { limit: 50, time_class: timeClass }),
+    enabled: Boolean(username),
+  });
+}
+
+export function useGame(gameId: number) {
+  return useQuery({
+    queryKey: ["game", gameId],
+    queryFn: () => fetchGame(gameId),
+    enabled: Number.isFinite(gameId),
+  });
+}
+
+export function useSkills(username: string, scope: string) {
+  return useQuery({
+    queryKey: ["skills", username, scope],
+    queryFn: () => fetchSkills(username, scope),
+    enabled: Boolean(username),
+  });
+}
+
+export function useWeaknesses(username: string, scope: string) {
+  return useQuery({
+    queryKey: ["weaknesses", username, scope],
+    queryFn: () => fetchWeaknesses(username, scope),
+    enabled: Boolean(username),
+  });
+}
+
+export function useSummary(username: string) {
+  return useQuery({
+    queryKey: ["summary", username],
+    queryFn: () => fetchSummary(username),
+    enabled: Boolean(username),
+  });
+}
+
+export function useScenarioQueue(username: string) {
+  return useQuery({
+    queryKey: ["scenario-queue", username],
+    queryFn: () => fetchScenarioQueue(username, 20),
+    enabled: Boolean(username),
+  });
+}
+
+export function useHint() {
+  return useMutation({
+    mutationFn: ({ scenarioId, level }: { scenarioId: number; level: 1 | 2 }) =>
+      fetchHint(scenarioId, level),
+  });
+}
+
+export function useAttempt() {
+  return useMutation({
+    mutationFn: ({
+      scenarioId,
+      movesUci,
+      timeMs,
+      reveal,
+    }: {
+      scenarioId: number;
+      movesUci: string[];
+      timeMs?: number;
+      reveal?: boolean;
+    }) => submitAttempt(scenarioId, movesUci, { timeMs, reveal }),
+  });
+}
+
+export function useGenerateScenarios(username: string) {
+  return useMutation({ mutationFn: () => generateScenarios(username) });
+}
+
+export function useMoveExplanation(moveId: number | null) {
+  return useQuery({
+    queryKey: ["move-explanation", moveId],
+    queryFn: () => fetchMoveExplanation(moveId as number),
+    enabled: moveId !== null,
+  });
+}

@@ -3,7 +3,7 @@ BACKEND := backend
 PY := $(BACKEND)/.venv/bin/python
 PIP := $(BACKEND)/.venv/bin/pip
 
-.PHONY: help venv install up down migrate test test-engine lint format seed-demo worker api frontend-install frontend-dev
+.PHONY: help venv install up down migrate test test-engine lint format seed-demo worker api frontend-install frontend-dev frontend-check frontend-build frontend-e2e
 
 help:
 	@grep -E '^[a-zA-Z_-]+:' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -51,3 +51,12 @@ frontend-install:
 
 frontend-dev:
 	cd frontend && npm run dev
+
+frontend-check:
+	cd frontend && npm run gen:api && npm run format:check && npm run lint && npm run typecheck && npm run test
+
+frontend-build:
+	cd frontend && npm run build
+
+frontend-e2e:
+	cd frontend && npm run e2e
