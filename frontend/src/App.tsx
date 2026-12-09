@@ -1,11 +1,23 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "@/components/Layout";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { DrillsPage } from "@/pages/DrillsPage";
-import { GameReviewPage } from "@/pages/GameReviewPage";
-import { HomePage } from "@/pages/HomePage";
-import { NotFoundPage } from "@/pages/NotFoundPage";
+
+const DashboardPage = lazy(() =>
+  import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })),
+);
+const DrillsPage = lazy(() =>
+  import("@/pages/DrillsPage").then((module) => ({ default: module.DrillsPage })),
+);
+const GameReviewPage = lazy(() =>
+  import("@/pages/GameReviewPage").then((module) => ({ default: module.GameReviewPage })),
+);
+const HomePage = lazy(() =>
+  import("@/pages/HomePage").then((module) => ({ default: module.HomePage })),
+);
+const NotFoundPage = lazy(() =>
+  import("@/pages/NotFoundPage").then((module) => ({ default: module.NotFoundPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -17,19 +29,29 @@ const queryClient = new QueryClient({
   },
 });
 
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[40vh] items-center justify-center text-sm text-slate-500">
+      Loading…
+    </div>
+  );
+}
+
 export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<HomePage />} />
-            <Route path="u/:username" element={<DashboardPage />} />
-            <Route path="u/:username/drills" element={<DrillsPage />} />
-            <Route path="games/:id" element={<GameReviewPage />} />
-            <Route path="*" element={<NotFoundPage />} />
-          </Route>
-        </Routes>
+        <Suspense fallback={<RouteFallback />}>
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<HomePage />} />
+              <Route path="u/:username" element={<DashboardPage />} />
+              <Route path="u/:username/drills" element={<DrillsPage />} />
+              <Route path="games/:id" element={<GameReviewPage />} />
+              <Route path="*" element={<NotFoundPage />} />
+            </Route>
+          </Routes>
+        </Suspense>
       </BrowserRouter>
     </QueryClientProvider>
   );

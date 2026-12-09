@@ -25,7 +25,7 @@ migrate:
 	cd $(BACKEND) && .venv/bin/alembic upgrade head
 
 test:
-	cd $(BACKEND) && .venv/bin/pytest -q
+	cd $(BACKEND) && .venv/bin/pytest -q -m "not engine"
 
 test-engine:
 	cd $(BACKEND) && .venv/bin/pytest -q -m engine

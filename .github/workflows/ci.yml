@@ -17,7 +17,7 @@ jobs:
       - run: pip install -e "./backend[dev]"
       - run: cd backend && ruff check app tests scripts
       - run: cd backend && ruff format --check app tests scripts
-      - run: cd backend && mypy app/core app/db app/tagging app/api app/jobs
+      - run: cd backend && mypy app/core app/db app/tagging app/api app/jobs app/scoring app/scenarios app/coach
 
   backend-unit:
     runs-on: ubuntu-latest
