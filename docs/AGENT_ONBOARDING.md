@@ -69,6 +69,16 @@ make frontend-install
 make frontend-dev     # http://localhost:5173
 ```
 
+Key environment variables (see `.env.example`):
+
+| Variable | Purpose |
+|---|---|
+| `DATABASE_URL` | SQLAlchemy URL; default points at Compose Postgres on 5433 |
+| `STOCKFISH_PATH` / `ENGINE_*` | engine binary, depth, threads, hash, pool size |
+| `ANTHROPIC_API_KEY` / `COACH_MODEL` | coach LLM; empty key means template fallback |
+| `CHESSCOM_USER_AGENT` | required descriptive User-Agent for Chess.com |
+| `VITE_API_URL` / `VITE_USE_MOCKS` | frontend API base and MSW mock mode |
+
 Useful checks:
 
 ```bash
