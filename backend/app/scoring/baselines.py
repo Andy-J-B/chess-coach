@@ -47,14 +47,15 @@ class Baselines:
         if rating is None:
             return bands[len(bands) // 2]
         for label in bands:
-            low, _, high = label.partition("-")
-            if high == "+":
-                if rating >= float(low):
+            if label.endswith("+"):
+                if rating >= float(label[:-1]):
                     return label
                 continue
-            if float(low) <= rating <= float(high):
+            low, _, high = label.partition("-")
+            if low and high and float(low) <= rating <= float(high):
                 return label
-        return bands[-1] if rating > 2000 else bands[0]
+        first_low = float(bands[0].partition("-")[0])
+        return bands[0] if rating < first_low else bands[-1]
 
     def get(
         self,

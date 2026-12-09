@@ -78,6 +78,10 @@ The API only enqueues the sync job; `make worker` is what actually fetches,
 analyses and scores games. If the home page stays on "Queued", the worker is
 not running. Health is available at `/api/health` (and `/health` for probes).
 
+Run all `make` targets from the repository root. There is no Makefile inside
+`backend/` or `frontend/`, so `make frontend-install` there reports "No rule to
+make target".
+
 Run the checks:
 
 ```bash

@@ -58,18 +58,24 @@ async def ingest_recent(
         user = get_or_create_user(session, username)
         session.flush()
         wanted_classes = {c.lower() for c in time_classes} if time_classes else None
+        # A month's ETag is only reusable for an unfiltered sync. Filtered syncs
+        # would otherwise hide games that were skipped by the filter.
+        use_etag = wanted_classes is None
 
-        selected = list(reversed(archives))[:max_months]
+        # Archive URLs are .../games/YYYY/MM, so a reverse sort walks newest →
+        # oldest regardless of the order Chess.com returns them in.
+        selected = sorted(archives, reverse=True)[:max_months]
         for archive_url in selected:
+            if len(result.new_game_ids) >= max_games:
+                break
             parsed = _year_month(archive_url)
             if parsed is None:
                 continue
             year, month = parsed
             result.months_scanned += 1
             cache = _get_archive_cache(session, user.id, archive_url)
-            month_resp = await client.get_month(
-                username, year, month, etag=cache.etag if cache else None
-            )
+            cached_etag = cache.etag if cache is not None and cache.complete and use_etag else None
+            month_resp = await client.get_month(username, year, month, etag=cached_etag)
             if month_resp.not_modified:
                 result.not_modified_months += 1
                 _store_etag(
@@ -77,20 +83,29 @@ async def ingest_recent(
                     user.id,
                     archive_url,
                     month_resp.etag or (cache.etag if cache else None),
+                    complete=True,
                 )
                 continue
-            _store_etag(session, user.id, archive_url, month_resp.etag)
 
             games = sorted(month_resp.games, key=lambda g: g.end_time or 0, reverse=True)
-            if result.games_fetched >= max_games:
-                break
+            complete = True
             for game in games:
                 if wanted_classes and (game.time_class or "").lower() not in wanted_classes:
                     continue
-                if result.games_fetched >= max_games:
+                if len(result.new_game_ids) >= max_games:
+                    complete = False
                     break
                 result.games_fetched += 1
                 await _ingest_one(session, user.id, username, game, result)
+            _store_etag(
+                session,
+                user.id,
+                archive_url,
+                month_resp.etag,
+                complete=complete and use_etag,
+            )
+            if not complete:
+                break
 
         user.last_synced_at = datetime.now(UTC)
         session.flush()
@@ -186,18 +201,27 @@ def _get_archive_cache(session: Session, user_id: int, url: str) -> ArchiveCache
     )
 
 
-def _store_etag(session: Session, user_id: int, url: str, etag: str | None) -> None:
+def _store_etag(
+    session: Session,
+    user_id: int,
+    url: str,
+    etag: str | None,
+    *,
+    complete: bool,
+) -> None:
     row = _get_archive_cache(session, user_id, url)
     if row is None:
         row = ArchiveCache(
             user_id=user_id,
             archive_url=url,
             etag=etag,
+            complete=complete,
             fetched_at=datetime.now(UTC),
         )
         session.add(row)
     else:
         row.etag = etag or row.etag
+        row.complete = complete
         row.fetched_at = datetime.now(UTC)
     session.flush()
 

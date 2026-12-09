@@ -71,7 +71,8 @@ make frontend-dev     # http://localhost:5173
 
 `make api` only enqueues sync jobs; `make worker` is the process that runs
 ingestion, analysis and scoring. A sync that stays on "Queued" means no worker
-is running.
+is running. Run `make` targets from the repository root; there is no Makefile
+in `backend/` or `frontend/`.
 
 Key environment variables (see `.env.example`):
 

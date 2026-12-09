@@ -274,6 +274,7 @@ class ArchiveCache(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), nullable=False)
     archive_url: Mapped[str] = mapped_column(String(512), nullable=False)
     etag: Mapped[str | None] = mapped_column(String(256))
+    complete: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     fetched_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

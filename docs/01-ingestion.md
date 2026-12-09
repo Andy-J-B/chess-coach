@@ -45,6 +45,10 @@ def parse_game(game: ChessComGame, username: str) -> ParsedGame
 - Games ending in abandonment/timeouts with very few moves; ignore games with < 6 plies for analysis (`ingest_status='skipped_short'` is NOT in schema → just don't persist them, count in `skipped`).
 - Username casing; renamed/closed accounts.
 - Duplicate fetch of same month; re-run must create zero duplicates.
+- A month cut off by `max_games` must not have its ETag reused: cache rows carry a
+  `complete` flag, and only complete, unfiltered months are sent as
+  `If-None-Match`. This lets a later sync fetch the rest of the month instead of
+  getting a 304 forever.
 - PGN with `{[%clk ...]}` and `{[%evp ...]}` comments, NAGs, or variations.
 
 ## Acceptance criteria
