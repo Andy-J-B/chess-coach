@@ -175,24 +175,38 @@ def evaluate_attempt(
     correct = bool(first and first in accepted and _legal(board, first))
     done = False
     next_move: str | None = None
+    # The move that actually broke the line, with the position before it. This
+    # must be the failing move, not always the first one: a correct first move
+    # followed by a wrong continuation used to blame the first move.
+    wrong: tuple[str, str] | None = (
+        (scenario.fen, first) if first is not None and not correct else None
+    )
     if correct:
         assert first is not None
         if first != solution[0]:
             # Alternative accepted move: the stored PV is for another branch.
             done = True
         else:
+            replay = board.copy()
             for index, move in enumerate(moves):
                 expected = solution[2 * index] if 2 * index < len(solution) else None
                 if expected is None or move != expected:
                     correct = False
+                    wrong = (replay.fen(), move)
                     break
+                replay.push(chess.Move.from_uci(move))
+                reply_index = 2 * index + 1
+                if reply_index < len(solution):
+                    reply = solution[reply_index]
+                    if _legal(replay, reply):
+                        replay.push(chess.Move.from_uci(reply))
             if correct:
                 done = 2 * len(moves) >= len(solution)
                 next_index = 2 * len(moves) - 1
                 if 0 <= next_index < len(solution):
                     next_move = solution[next_index]
 
-    feedback = _feedback(scenario, first, correct, done, accepted)
+    feedback = _feedback(scenario, first, wrong, correct, done, accepted)
     result = AttemptResult(
         correct=correct,
         accepted=bool(first),
@@ -212,17 +226,19 @@ def _with_srs(session: Session, scenario: ScenarioRow, result: AttemptResult) ->
 def _feedback(
     scenario: ScenarioRow,
     first: str | None,
+    wrong: tuple[str, str] | None,
     correct: bool,
     done: bool,
     accepted: set[str],
 ) -> str:
     if first is None:
         return "Play a move to start."
-    san = _san(scenario.fen, first)
     if not correct:
-        if first not in accepted:
+        fen, uci = wrong if wrong is not None else (scenario.fen, first)
+        san = _san(fen, uci)
+        if uci == first and fen == scenario.fen and first not in accepted:
             return f"Not best: {san} is not one of the engine's top moves. Try again."
-        return f"Not best: {san} loses the thread of the main line. Try again."
+        return f"Not best: {san} does not follow the engine's main line. Try again."
     if done:
         return "Solved: that is the engine's main line."
     return "Correct: that is one of the engine's top moves."

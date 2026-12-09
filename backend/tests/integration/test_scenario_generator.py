@@ -246,11 +246,31 @@ def test_evaluate_attempt_rejects_wrong_and_reveals_solution(db, user):
     wrong = evaluate_attempt(db, row, ["a2a3"], time_ms=1000, reveal=False)
     assert wrong.correct is False
     assert wrong.solution_pv is None
+    assert "a3" in wrong.feedback
+    assert "top moves" in wrong.feedback
 
     revealed = evaluate_attempt(db, row, [], time_ms=None, reveal=True)
     assert revealed.correct is False
     assert revealed.done is True
     assert revealed.solution_pv == ["e2e4", "e7e5"]
+
+
+@pytest.mark.integration
+def test_feedback_names_the_failing_continuation_not_the_correct_first_move(db, user):
+    row = _scenario(
+        db,
+        user,
+        solution=["e2e4", "e7e5", "g1f3"],
+        accepted=["e2e4"],
+    )
+
+    result = evaluate_attempt(db, row, ["e2e4", "a2a3"], time_ms=2000, reveal=False)
+
+    assert result.correct is False
+    assert "a3" in result.feedback
+    assert "main line" in result.feedback
+    # The correct first move must not be blamed for the later mistake.
+    assert "e4" not in result.feedback
 
 
 @pytest.mark.integration

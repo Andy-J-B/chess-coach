@@ -30,18 +30,19 @@ backend/                  Python 3.12, FastAPI, SQLAlchemy 2, Stockfish
   app/scoring/            five skill dimensions, baselines, trends, confidence
   app/scenarios/          engine-validated drills + Leitner SRS + attempt grading
   app/coach/              facts, prompts, strict validator, templates, cache
+  app/auth/               accounts, sessions, password hashing (planned, plan 11)
   app/jobs/               DB-backed job queue, worker, sync pipeline
   app/api/                FastAPI routers, schemas, fallbacks
-  alembic/                migrations (currently 0001_initial)
+  alembic/                migrations (0001–0002 now; 0003–0006 planned)
   scripts/                seed_demo, build_scoring_baselines, update_openapi_snapshot
   tests/                  unit + integration + engine tests, fixtures
 frontend/                 React 18 + Vite + TypeScript
   src/api/                openapi-fetch client + generated schema
-  src/pages/              home, dashboard, game review, drills
+  src/pages/              home, dashboard, game review, drills, auth (planned)
   src/components/         board, charts, move list, badges, layout
   src/mocks/              MSW handlers/data for tests and mock mode
   e2e/                    Playwright smoke against the mocked frontend
-docs/                     authoritative plans 00–09 + architecture + references
+docs/                     authoritative plans 00–09 + 11–14 + architecture + references
 progress/                 one build note per finished plan
 ```
 
@@ -80,7 +81,7 @@ Key environment variables (see `.env.example`):
 |---|---|
 | `DATABASE_URL` | SQLAlchemy URL; default points at Compose Postgres on 5433 |
 | `STOCKFISH_PATH` / `ENGINE_*` | engine binary, depth, threads, hash, pool size |
-| `ANTHROPIC_API_KEY` / `COACH_MODEL` | coach LLM; empty key means template fallback |
+| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | coach LLM provider (plan 13); empty key means template fallback. `ANTHROPIC_API_KEY` / `COACH_MODEL` remain compatibility aliases |
 | `CHESSCOM_USER_AGENT` | required descriptive User-Agent for Chess.com |
 | `VITE_API_URL` / `VITE_USE_MOCKS` | frontend API base and MSW mock mode |
 
@@ -115,6 +116,10 @@ The implementation follows the build order in `docs/00`:
 | 05 | scenarios | `app/scenarios` | `progress/05-scenario-generator.md` |
 | 06 | coach | `app/coach` | `progress/06-coach-explainer.md` |
 | D | integration/tuning | e2e test, CI, bundle split | `progress/10-integration-and-tuning.md` |
+| 11 | accounts/auth/sessions | `app/auth` (planned), `accounts`, `user_sessions` | `docs/11-accounts-and-auth.md` |
+| 12 | incremental sync/coverage/focus | `app/ingestion`, `app/jobs`, sync status API | `docs/12-sync-lifecycle-and-coverage.md` |
+| 13 | configurable LLM providers | `app/coach/providers` (planned) | `docs/13-llm-provider-abstraction.md` |
+| 14 | drill feedback/"why" explanations | `app/scenarios`, `DrillsPage` | `docs/14-drill-feedback-and-explanations.md` |
 
 Plan docs are authoritative over this file. If they disagree, follow the plan
 doc and update this onboarding note.

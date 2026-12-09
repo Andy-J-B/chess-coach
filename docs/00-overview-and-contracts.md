@@ -1,11 +1,23 @@
 # 00 — Overview & Shared Contracts (READ FIRST)
 
-Every other plan (01–09) depends on this file. If a plan conflicts with this file, this file wins. Do not change anything in this file without updating all dependent plans.
+Every other plan (01–09, 11–14) depends on this file. If a plan conflicts with this file, this file wins. Do not change anything in this file without updating all dependent plans. Plan 10 is the integration/tuning work recorded in `progress/10-integration-and-tuning.md`.
 
 ## 1. Product summary
 Chess Helper ingests a user's recent Chess.com games, analyzes them deterministically with Stockfish, tags mistakes, benchmarks skills, generates personalized drills, and explains mistakes with an LLM that is only allowed to restate engine-verified facts.
 
 **Hard rule:** Evaluation, move classification, tactical tagging, scenario solutions and scoring are deterministic code. The LLM never produces moves, evaluations or tags. It only turns structured facts into prose.
+
+### 1.1 Plan map
+
+| Plan | Area |
+|---|---|
+| 00 | Shared contracts (this file) |
+| 01–09 | Core pipeline: ingestion, analysis, tagging, scoring, scenarios, coach, API/jobs, frontend, infra |
+| 10 | Integration/tuning (progress note) |
+| 11 | Accounts, authentication and sessions |
+| 12 | Incremental sync, coverage and time-class focus |
+| 13 | Configurable LLM providers (Anthropic, Gemini, OpenAI-compatible) |
+| 14 | Drill feedback and grounded "why this move is bad" explanations |
 
 ## 2. Tech stack (fixed for MVP)
 | Layer | Choice |
@@ -14,7 +26,7 @@ Chess Helper ingests a user's recent Chess.com games, analyzes them deterministi
 | Chess | `python-chess`, Stockfish 16+ binary (UCI) |
 | DB | PostgreSQL 16 (also used as eval cache and job queue; **no Redis in MVP**) |
 | Jobs | DB-backed queue (`jobs` table, `SELECT ... FOR UPDATE SKIP LOCKED`), one or more worker processes |
-| LLM | Anthropic API, model name from env var `COACH_MODEL` |
+| LLM | Configurable provider (`anthropic`, `google`, `openai`, `openai_compatible`); model from `LLM_MODEL` (`COACH_MODEL` remains a compatibility alias). See plan 13 |
 | Frontend | React 18 + Vite + TypeScript, `react-chessboard`, `chess.js`, TanStack Query, Recharts |
 | Tooling | `uv` or `pip-tools`, `ruff`, `mypy`, `pytest`, `vitest`, Docker Compose |
 
@@ -116,6 +128,31 @@ jobs(id, user_id FK NULL, kind TEXT, payload JSONB, status TEXT /* queued|runnin
      progress REAL, stage TEXT NULL, error TEXT NULL, attempts INT, created_at, started_at, finished_at,
      locked_by TEXT NULL)
 ```
+
+### 5.1 Planned schema additions (plans 11–14)
+
+These are not in `0001_initial`; each plan owns its own Alembic revision.
+
+```text
+accounts(id PK, user_id FK users.id UNIQUE NULL, email TEXT UNIQUE, password_hash TEXT,
+         display_name TEXT NULL, is_active BOOL, email_verified_at, last_login_at, created_at)
+
+user_sessions(id PK, account_id FK accounts.id, token_hash TEXT UNIQUE, created_at,
+              expires_at, revoked_at NULL, user_agent TEXT NULL, ip_hash TEXT NULL)
+
+user_sync_state(user_id PK FK users.id, job_id FK jobs.id NULL, status TEXT, stage TEXT NULL,
+                message TEXT NULL, progress REAL, started_at, finished_at, last_success_at,
+                last_error TEXT NULL, new_games_last_sync INT, focus TEXT NULL,
+                target_games INT NULL, history_complete BOOL, coverage JSONB NULL)
+
+coach_explanations.provider TEXT NOT NULL DEFAULT 'legacy'   -- plan 13
+
+scenarios.facts JSONB NULL                                   -- plan 14
+```
+
+Plan 12 also adds `games(user_id, time_class, end_time)` and
+`moves(game_id, is_user_move)` indexes and optional per-month counts on
+`archive_cache`. The authoritative details live in each plan file.
 
 ## 6. Shared Python types (`app/core/types.py`)
 ```python
