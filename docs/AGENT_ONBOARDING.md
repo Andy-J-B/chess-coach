@@ -69,6 +69,10 @@ make frontend-install
 make frontend-dev     # http://localhost:5173
 ```
 
+`make api` only enqueues sync jobs; `make worker` is the process that runs
+ingestion, analysis and scoring. A sync that stays on "Queued" means no worker
+is running.
+
 Key environment variables (see `.env.example`):
 
 | Variable | Purpose |
@@ -207,7 +211,8 @@ infrastructure failure fails the job.
 
 ### API and jobs
 
-- All routes are under `/api`.
+- All routes are under `/api`; the only exception is the `/health` alias for
+  container/probe checks (the OpenAPI contract uses `/api/health`).
 - Errors are RFC 7807-style JSON via `AppError` subclasses.
 - The job queue uses `FOR UPDATE SKIP LOCKED`; `sync_user` is single-flight per
   user.

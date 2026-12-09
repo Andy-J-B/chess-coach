@@ -48,6 +48,7 @@ export function HomePage() {
 
   const running = jobId !== null && job.data?.status !== "done" && job.data?.status !== "failed";
   const failed = job.data?.status === "failed";
+  const queued = job.data?.status === "queued";
 
   return (
     <div className="grid gap-8 lg:grid-cols-[1.1fr_0.9fr]">
@@ -138,8 +139,16 @@ export function HomePage() {
                 ? "The job failed."
                 : job.data?.status === "done"
                   ? "Done — opening your dashboard."
-                  : `Working: ${job.data?.stage ?? "starting"}`}
+                  : queued
+                    ? "Queued — waiting for the background worker to pick it up."
+                    : `Working: ${job.data?.stage ?? "starting"}`}
             </p>
+            {queued ? (
+              <p className="rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-warning">
+                If this stays queued, start the worker in a second terminal with{" "}
+                <code className="font-semibold">make worker</code>.
+              </p>
+            ) : null}
             {failed ? <ErrorBanner message={job.data?.error ?? "The sync job failed."} /> : null}
             {job.data?.error && !failed ? (
               <details className="text-xs text-ink-muted">

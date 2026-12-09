@@ -26,7 +26,7 @@ Plus tunable analysis constants (classification thresholds, phase thresholds, ti
 ### 9.4 Docker & local dev
 - `backend/Dockerfile`: python:3.12-slim + Stockfish (install from apt `stockfish` or download a pinned release by checksum); non-root user; healthcheck.
 - `docker-compose.yml`: services `db` (postgres:16, volume), `api` (uvicorn, reload in dev), `worker` (`python -m app.jobs.worker`), `frontend` (vite dev). Test DB service/profile.
-- `GET /health` reports Stockfish availability (calls `stockfish` with `uci` once at startup).
+- `GET /api/health` (also `/health` for probes) reports Stockfish availability (calls `stockfish` with `uci` once at startup).
 
 ### 9.5 CI (GitHub Actions)
 Jobs: `lint` (ruff, mypy, eslint, tsc), `backend-unit` (no engine, with Postgres service), `backend-engine` (installs stockfish; marked tests), `frontend-unit`, `e2e-smoke` (Playwright with mocks), `migrations-drift`. Cache pip/npm. Required on PRs.
@@ -46,7 +46,7 @@ Structured logging (JSON) with `job_id`/`user` context; timing log per pipeline 
 `README.md` (quickstart: `cp .env.example .env && make up && make migrate && make seed-demo`), `docs/architecture.md` (diagram from the proposal + pipeline), `docs/plans/` (these files). Short `CONTRIBUTING.md` explaining module ownership and the "deterministic core / LLM only explains" rule.
 
 ## Acceptance criteria
-- Fresh clone → `make up migrate seed-demo` works with only Docker installed; `/health` OK; frontend (mock mode off) can read demo data via API (once 07 exists).
+- Fresh clone → `make up migrate seed-demo` works with only Docker installed; `/api/health` (or `/health`) OK; frontend (mock mode off) can read demo data via API (once 07 exists).
 - `alembic upgrade head` on empty DB and `alembic downgrade base` both succeed; drift test passes.
 - All fixtures load; factories produce valid rows; `make test` green.
 - CI pipeline runs end-to-end on an empty PR.

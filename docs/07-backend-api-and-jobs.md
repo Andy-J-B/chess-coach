@@ -37,7 +37,7 @@ FastAPI app `app.api.main:app`; routers per resource; OpenAPI served at `/openap
 | `POST /scenarios/{id}/attempts` | `{moves_uci: [str], time_ms: int, reveal?: bool}` | `AttemptResult` (see plan 05); persists attempt + SRS update |
 | `GET /scenarios/{id}/hint` | `?level=1|2` | `{hint: str}` |
 | `GET /moves/{move_id}/explanation` | | `CoachExplanation {headline, what_happened, what_was_better, lesson, used_fallback}` |
-| `GET /health` | | `{status, db, stockfish}` |
+| `GET /api/health` (also `/health` for probes) | | `{status, db, stockfish}` |
 
 Semantics:
 - `{username}` lowercased; unknown-but-never-synced user → 404 with `code="user_not_synced"` so UI can prompt a sync.

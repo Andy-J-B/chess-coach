@@ -111,6 +111,12 @@ async def test_health(api) -> None:
     assert isinstance(body["stockfish"], bool)
     assert body["status"] in {"ok", "degraded"}
 
+    # Operators/containers use the documented root probe; the OpenAPI contract
+    # keeps the canonical `/api/health` route.
+    alias = await client.get("/health")
+    assert alias.status_code == 200
+    assert alias.json() == body
+
 
 async def test_sync_creates_single_flight_job(api) -> None:
     client, _ = api

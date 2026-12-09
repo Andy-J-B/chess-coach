@@ -69,8 +69,11 @@ def generate(
 
     cfg = settings.analysis
     validation_depth = depth or cfg.depth + cfg.scenario_validation_extra_depth
+    own_engine = cache is None and engine is None
+    pool: EnginePool | None = None
     if cache is None:
-        cache = EvalCache(session, engine or EnginePool(), depth=validation_depth, multipv=3)
+        pool = engine if engine is not None else EnginePool()
+        cache = EvalCache(session, pool, depth=validation_depth, multipv=3)
 
     existing = {
         (row.fen_key, row.scenario_type)
@@ -83,39 +86,43 @@ def generate(
     )
 
     created: list[Scenario] = []
-    for draft in drafts:
-        if len(created) >= count:
-            break
-        key = (fen_key(draft.fen), draft.scenario_type)
-        if key in existing:
-            continue
-        if draft.source_game_id is not None and per_game[draft.source_game_id] >= MAX_PER_GAME:
-            continue
-        validated = validate(draft, cache=cache, depth=validation_depth)
-        if validated is None:
-            continue
-        row = Scenario(
-            user_id=user_id,
-            fen=draft.fen,
-            fen_key=fen_key(draft.fen),
-            side_to_move=draft.side_to_move,
-            scenario_type=draft.scenario_type,
-            goal=draft.goal,
-            accepted_moves=validated.accepted_moves,
-            solution_pv_uci=validated.solution_pv_uci,
-            theme_tags=list(draft.theme_tags),
-            difficulty=validated.difficulty,
-            source_game_id=draft.source_game_id,
-            source_ply=draft.source_ply,
-            hint=validated.hint,
-        )
-        session.add(row)
-        session.flush()
-        created.append(row)
-        existing.add(key)
-        if draft.source_game_id is not None:
-            per_game[draft.source_game_id] += 1
-    return created
+    try:
+        for draft in drafts:
+            if len(created) >= count:
+                break
+            key = (fen_key(draft.fen), draft.scenario_type)
+            if key in existing:
+                continue
+            if draft.source_game_id is not None and per_game[draft.source_game_id] >= MAX_PER_GAME:
+                continue
+            validated = validate(draft, cache=cache, depth=validation_depth)
+            if validated is None:
+                continue
+            row = Scenario(
+                user_id=user_id,
+                fen=draft.fen,
+                fen_key=fen_key(draft.fen),
+                side_to_move=draft.side_to_move,
+                scenario_type=draft.scenario_type,
+                goal=draft.goal,
+                accepted_moves=validated.accepted_moves,
+                solution_pv_uci=validated.solution_pv_uci,
+                theme_tags=list(draft.theme_tags),
+                difficulty=validated.difficulty,
+                source_game_id=draft.source_game_id,
+                source_ply=draft.source_ply,
+                hint=validated.hint,
+            )
+            session.add(row)
+            session.flush()
+            created.append(row)
+            existing.add(key)
+            if draft.source_game_id is not None:
+                per_game[draft.source_game_id] += 1
+        return created
+    finally:
+        if own_engine and pool is not None:
+            pool.close()
 
 
 def _candidate_moves(session: Session, user_id: int, focus_tags: list[str] | None) -> list[Move]:

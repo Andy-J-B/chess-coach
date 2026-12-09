@@ -74,6 +74,10 @@ make worker           # background sync pipeline worker (second terminal)
 make frontend-install && make frontend-dev   # http://localhost:5173
 ```
 
+The API only enqueues the sync job; `make worker` is what actually fetches,
+analyses and scores games. If the home page stays on "Queued", the worker is
+not running. Health is available at `/api/health` (and `/health` for probes).
+
 Run the checks:
 
 ```bash

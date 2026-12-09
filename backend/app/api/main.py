@@ -69,6 +69,9 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(health.router, prefix="/api")
+    # Keep the documented probe path working for operators/containers while the
+    # canonical API contract and generated client stay under `/api`.
+    app.include_router(health.router, include_in_schema=False)
     app.include_router(users.router, prefix="/api")
     app.include_router(jobs.router, prefix="/api")
     app.include_router(games.router, prefix="/api")

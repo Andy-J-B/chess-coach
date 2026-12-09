@@ -120,6 +120,53 @@ def test_generate_skips_positions_the_engine_rejects(db, user):
 
 
 @pytest.mark.integration
+def test_generate_closes_the_engine_pool_it_creates(db, user, monkeypatch):
+    from app.scenarios import generator as generator_module
+
+    game = _seed_game(db, user, suffix="owned-pool")
+    _add_move(db, game)
+
+    class FakePool:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    pool = FakePool()
+    monkeypatch.setattr(generator_module, "EnginePool", lambda: pool)
+    monkeypatch.setattr(generator_module, "EvalCache", lambda *args, **kwargs: _cache())
+
+    created = generate(db, user.id, count=1)
+
+    assert len(created) == 1
+    assert pool.closed is True
+
+
+@pytest.mark.integration
+def test_generate_leaves_a_supplied_engine_open(db, user, monkeypatch):
+    from app.scenarios import generator as generator_module
+
+    game = _seed_game(db, user, suffix="borrowed-pool")
+    _add_move(db, game)
+
+    class FakePool:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    pool = FakePool()
+    monkeypatch.setattr(generator_module, "EvalCache", lambda *args, **kwargs: _cache())
+
+    created = generate(db, user.id, count=1, engine=pool)
+
+    assert len(created) == 1
+    assert pool.closed is False
+
+
+@pytest.mark.integration
 def test_generate_respects_focus_tags(db, user):
     game = _seed_game(db, user)
     _add_move(db, game)
