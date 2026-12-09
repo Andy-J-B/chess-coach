@@ -102,7 +102,7 @@ docs/plans (docs/)      build plans 00–09
 progress/               per-plan build notes
 ```
 
-See [`docs/architecture.md`](docs/architecture.md), [`docs/REFERENCES.md`](docs/REFERENCES.md)
-and [`CONTRIBUTING.md`](CONTRIBUTING.md). The deterministic-core rule:
+See [`docs/architecture.md`](docs/architecture.md), [`docs/AGENT_ONBOARDING.md`](docs/AGENT_ONBOARDING.md),
+[`docs/REFERENCES.md`](docs/REFERENCES.md) and [`CONTRIBUTING.md`](CONTRIBUTING.md). The deterministic-core rule:
 **the LLM explains verified facts, it never produces moves or evaluations.**
 
