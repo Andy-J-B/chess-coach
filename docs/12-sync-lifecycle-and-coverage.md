@@ -78,6 +78,35 @@ This directly answers the product request: with `target_games=50`, a full sync
 tries to get about 50 recent games in each mode; focusing on one mode can target
 150 of that mode without spending the budget on the others.
 
+## Chess.com profile preflight
+
+Before scanning archives, call the existing `get_player(username)` endpoint and
+store the result in the sync status:
+
+- `status` (for example `closed:fair_play_violations`),
+- `last_online`,
+- `joined`,
+- profile URL.
+
+This is not a security check; it is a diagnostic. If Chess.com reports a closed
+account, or `last_online` is older than the newest archive, the sync should say
+so instead of implying that the latest month was fetched:
+
+```text
+Chess.com reports this account as closed (fair play). No public games are
+available after the newest archive we can see (2026/04).
+```
+
+The status response should also include `newest_archive` and
+`months_with_zero_games`, so a user can distinguish:
+
+- "we only fetched 3 months" (our setting),
+- "Chess.com has no games in those months" (their data),
+- "the account is closed/private" (their profile).
+
+A closed or empty profile is not an infrastructure failure; it is a successful
+sync with zero new games. Do not mark the job failed.
+
 ## Incremental algorithm
 
 1. Load the user, current coverage and `archive_cache` rows.
