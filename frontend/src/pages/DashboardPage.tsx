@@ -149,7 +149,12 @@ export function DashboardPage() {
         <div className="card">
           <div className="flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold">Weakness ranking</h2>
-            <span className="text-xs text-ink-muted">severity = rate × win% lost</span>
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-ink-muted">severity = rate × win% lost</span>
+              <Link to={`/u/${username}/review`} className="text-xs text-accent hover:underline">
+                Review mistakes →
+              </Link>
+            </div>
           </div>
           {weaknesses.isPending ? (
             <Loading label="Loading weaknesses" />

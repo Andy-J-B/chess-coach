@@ -40,6 +40,12 @@ export function WeaknessCard({
         >
           Practice this
         </Link>
+        <Link
+          to={`/u/${username}/review?focus=${encodeURIComponent(item.key)}`}
+          className="btn-secondary px-3 py-1.5 text-xs"
+        >
+          Review {item.occurrences} mistake{item.occurrences === 1 ? "" : "s"}
+        </Link>
         {item.example_move_ids?.length ? (
           <details className="text-xs text-ink-muted">
             <summary className="cursor-pointer select-none hover:text-ink">See examples</summary>

@@ -5,6 +5,7 @@ import {
   explanationFor,
   mockGameDetail,
   mockGames,
+  mockMistakes,
   mockScenarios,
   mockSkills,
   mockSummary,
@@ -78,6 +79,31 @@ export const handlers = [
   http.get("*/api/users/:username/weaknesses", ({ request }) => {
     const scope = new URL(request.url).searchParams.get("scope") ?? "all";
     return HttpResponse.json({ scope, items: mockWeaknesses });
+  }),
+
+  http.get("*/api/users/:username/mistakes", ({ request }) => {
+    const url = new URL(request.url);
+    const scope = url.searchParams.get("scope") ?? "all";
+    const weakness = url.searchParams.get("weakness");
+    const sort = url.searchParams.get("sort") === "recent" ? "recent" : "worst";
+    const limit = Number(url.searchParams.get("limit") ?? 20);
+    const items = mockMistakes
+      .filter(
+        (item) =>
+          (scope === "all" || item.time_class === scope) &&
+          (!weakness || item.weakness_key === weakness),
+      )
+      .sort((a, b) =>
+        sort === "recent"
+          ? String(b.end_time ?? "").localeCompare(String(a.end_time ?? ""))
+          : (b.win_loss ?? 0) - (a.win_loss ?? 0),
+      );
+    return HttpResponse.json({
+      scope,
+      sort,
+      total: items.length,
+      items: items.slice(0, limit),
+    });
   }),
 
   http.get("*/api/users/:username/summary", () => HttpResponse.json({ summary: mockSummary })),

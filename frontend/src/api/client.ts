@@ -11,6 +11,8 @@ export type AttemptResult = components["schemas"]["AttemptResult"];
 export type CoachExplanation = components["schemas"]["CoachExplanation"];
 export type JobOut = components["schemas"]["JobOut"];
 export type SyncResponse = components["schemas"]["SyncResponse"];
+export type MistakeExample = components["schemas"]["MistakeExample"];
+export type MistakesResponse = components["schemas"]["MistakesResponse"];
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -104,6 +106,22 @@ export function fetchWeaknesses(username: string, scope: string) {
   return unwrap(
     api.GET("/api/users/{username}/weaknesses", {
       params: { path: { username }, query: { scope } },
+    }),
+  );
+}
+
+export function fetchMistakes(
+  username: string,
+  query: {
+    scope?: string;
+    weakness?: string | null;
+    sort?: "worst" | "recent";
+    limit?: number;
+  } = {},
+) {
+  return unwrap(
+    api.GET("/api/users/{username}/mistakes", {
+      params: { path: { username }, query },
     }),
   );
 }

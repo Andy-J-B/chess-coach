@@ -18,6 +18,9 @@ const HomePage = lazy(() =>
 const NotFoundPage = lazy(() =>
   import("@/pages/NotFoundPage").then((module) => ({ default: module.NotFoundPage })),
 );
+const ReviewPage = lazy(() =>
+  import("@/pages/ReviewPage").then((module) => ({ default: module.ReviewPage })),
+);
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -46,6 +49,7 @@ export function App() {
             <Route element={<Layout />}>
               <Route index element={<HomePage />} />
               <Route path="u/:username" element={<DashboardPage />} />
+              <Route path="u/:username/review" element={<ReviewPage />} />
               <Route path="u/:username/drills" element={<DrillsPage />} />
               <Route path="games/:id" element={<GameReviewPage />} />
               <Route path="*" element={<NotFoundPage />} />

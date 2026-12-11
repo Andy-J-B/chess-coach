@@ -4,6 +4,7 @@ import {
   fetchGames,
   fetchHint,
   fetchJob,
+  fetchMistakes,
   fetchMoveExplanation,
   fetchScenarioQueue,
   fetchSkills,
@@ -58,6 +59,23 @@ export function useWeaknesses(username: string, scope: string) {
   return useQuery({
     queryKey: ["weaknesses", username, scope],
     queryFn: () => fetchWeaknesses(username, scope),
+    enabled: Boolean(username),
+  });
+}
+
+export function useMistakes(
+  username: string,
+  options: {
+    scope?: string;
+    weakness?: string | null;
+    sort?: "worst" | "recent";
+    limit?: number;
+  } = {},
+) {
+  const { scope = "all", weakness = null, sort = "worst", limit = 20 } = options;
+  return useQuery({
+    queryKey: ["mistakes", username, scope, weakness, sort, limit],
+    queryFn: () => fetchMistakes(username, { scope, weakness, sort, limit }),
     enabled: Boolean(username),
   });
 }
