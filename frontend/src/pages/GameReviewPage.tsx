@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { Chess } from "chess.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useGame, useMoveExplanation } from "@/api/queries";
 import { Board } from "@/components/Board";
@@ -25,6 +26,13 @@ export function GameReviewPage() {
   const game = useGame(gameId);
   const [selectedPly, setSelectedPly] = useState(1);
   const [onlyMistakes, setOnlyMistakes] = useState(false);
+  const [retry, setRetry] = useState(false);
+  const [retryFen, setRetryFen] = useState<string | null>(null);
+  const [retryFeedback, setRetryFeedback] = useState<{
+    correct: boolean;
+    text: string;
+  } | null>(null);
+  const [retryInput, setRetryInput] = useState("");
 
   const moves = game.data?.moves ?? [];
 
@@ -44,6 +52,13 @@ export function GameReviewPage() {
   const explanation = useMoveExplanation(
     current && current.is_user_move && mistake ? current.id : null,
   );
+
+  useEffect(() => {
+    setRetry(false);
+    setRetryFen(null);
+    setRetryFeedback(null);
+    setRetryInput("");
+  }, [selectedPly]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -101,6 +116,69 @@ export function GameReviewPage() {
         : 100 - current.win_after;
   const username = localStorage.getItem("chess-helper-username") ?? "demo";
   const focus = current?.tags?.[0]?.tag;
+  const boardFen = retry ? (retryFen ?? current?.fen_before ?? fen) : fen;
+
+  const startRetry = () => {
+    if (!current?.best_uci) {
+      return;
+    }
+    setRetry(true);
+    setRetryFen(current.fen_before);
+    setRetryFeedback(null);
+    setRetryInput("");
+  };
+
+  const scoreRetry = (uci: string, san: string, board: Chess) => {
+    if (!current?.best_uci) {
+      return;
+    }
+    const best = current.best_san ?? current.best_uci;
+    const correct = uci === current.best_uci;
+    setRetryFen(board.fen());
+    setRetryFeedback({
+      correct,
+      text: correct
+        ? `That matches Stockfish's top move (${best}).`
+        : `Not the top move: ${san}. Stockfish preferred ${best}.`,
+    });
+  };
+
+  const tryMove = (from: string, to: string) => {
+    if (!current?.best_uci || !retryFen || retryFeedback) {
+      return false;
+    }
+    try {
+      const board = new Chess(retryFen);
+      const move = board.move({ from, to, promotion: "q" });
+      scoreRetry(`${move.from}${move.to}${move.promotion ?? ""}`, move.san, board);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  const submitRetry = (event: FormEvent) => {
+    event.preventDefault();
+    const uci = retryInput.trim().toLowerCase();
+    if (!current?.best_uci || !retryFen || retryFeedback || uci.length < 4) {
+      return;
+    }
+    try {
+      const board = new Chess(retryFen);
+      const move = board.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.slice(4, 5) || "q",
+      });
+      scoreRetry(`${move.from}${move.to}${move.promotion ?? ""}`, move.san, board);
+      setRetryInput("");
+    } catch {
+      setRetryFeedback({
+        correct: false,
+        text: "That move is not legal in this position.",
+      });
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -131,11 +209,15 @@ export function GameReviewPage() {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="space-y-4">
           <Board
-            fen={fen}
+            fen={boardFen}
             orientation={orientation}
-            arrows={arrows}
-            highlight={current ? [current.uci.slice(0, 2), current.uci.slice(2, 4)] : null}
-            label={`Position after move ${current?.ply ?? 0}`}
+            arrows={retry ? [] : arrows}
+            highlight={
+              retry ? null : current ? [current.uci.slice(0, 2), current.uci.slice(2, 4)] : null
+            }
+            interactive={retry && !retryFeedback}
+            onMove={retry ? tryMove : undefined}
+            label={retry ? "Practice board" : `Position after move ${current?.ply ?? 0}`}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex gap-1">
@@ -249,6 +331,68 @@ export function GameReviewPage() {
                 Select one of your mistakes or blunders to see why it was costly.
               </p>
             )}
+
+            {current.is_user_move && mistake && current.best_uci ? (
+              <div className="mt-4 border-t border-white/10 pt-3">
+                {retry ? (
+                  <div className="space-y-2">
+                    <h3 className="text-sm font-semibold">Replay this decision</h3>
+                    <p className="text-xs text-ink-muted">
+                      Find a better move from this exact position. The board now starts before{" "}
+                      {current.san}.
+                    </p>
+                    <form className="flex gap-2" onSubmit={submitRetry}>
+                      <label htmlFor="retry-input" className="sr-only">
+                        Try a move in UCI notation
+                      </label>
+                      <input
+                        id="retry-input"
+                        value={retryInput}
+                        onChange={(event) => setRetryInput(event.target.value)}
+                        placeholder="e2e4"
+                        className="w-full rounded-lg border border-white/15 bg-surface px-3 py-1.5 text-sm"
+                        disabled={Boolean(retryFeedback)}
+                      />
+                      <button
+                        type="submit"
+                        className="btn-primary text-xs"
+                        disabled={Boolean(retryFeedback)}
+                      >
+                        Try move
+                      </button>
+                    </form>
+                    {retryFeedback ? (
+                      <p
+                        role="status"
+                        className={`rounded-lg border p-2 text-sm ${
+                          retryFeedback.correct
+                            ? "border-success/40 bg-success/10 text-success"
+                            : "border-danger/40 bg-danger/10 text-danger"
+                        }`}
+                      >
+                        {retryFeedback.text}
+                      </p>
+                    ) : null}
+                    <div className="flex flex-wrap gap-2">
+                      <button type="button" className="btn-secondary text-xs" onClick={startRetry}>
+                        Try again
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-secondary text-xs"
+                        onClick={() => setRetry(false)}
+                      >
+                        Exit practice
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button type="button" className="btn-primary text-xs" onClick={startRetry}>
+                    Try this position again
+                  </button>
+                )}
+              </div>
+            ) : null}
           </div>
         </aside>
       </div>

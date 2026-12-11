@@ -35,4 +35,27 @@ describe("Game review", () => {
     expect(await screen.findByText(/Re1 was a blunder move/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Position after move 11" })).toBeInTheDocument();
   });
+
+  it("lets the user retry the position against the stored engine move", async () => {
+    const user = userEvent.setup();
+    renderRoute(<GameReviewPage />, { route: "/games/1?ply=11", path: "/games/:id" });
+
+    expect(await screen.findByText(/Re1 was a blunder move/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Try this position again" }));
+    expect(screen.getByRole("img", { name: "Practice board" })).toBeInTheDocument();
+
+    const input = screen.getByLabelText("Try a move in UCI notation");
+    await user.type(input, "a2a3");
+    await user.click(screen.getByRole("button", { name: "Try move" }));
+    expect(
+      await screen.findByText(/Not the top move: a3. Stockfish preferred Bb5/),
+    ).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Try again" }));
+    await user.type(input, "c4b5");
+    await user.click(screen.getByRole("button", { name: "Try move" }));
+    expect(
+      await screen.findByText(/That matches Stockfish's top move \(Bb5\)/),
+    ).toBeInTheDocument();
+  });
 });
