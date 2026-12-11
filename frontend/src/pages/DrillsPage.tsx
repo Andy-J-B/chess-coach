@@ -49,7 +49,9 @@ export function DrillsPage() {
   const { username = "demo" } = useParams();
   const [searchParams] = useSearchParams();
   const focus = parseDrillFocus(searchParams.get("focus"));
-  const queue = useScenarioQueue(username);
+  // Focused sessions need a wider queue so a lower-ranked opening/endgame drill
+  // is not hidden behind twenty tactical scenarios.
+  const queue = useScenarioQueue(username, focus ? 50 : 20);
 
   const all = queue.data ?? [];
   const scenarios = focus ? all.filter(focus.matches) : all;

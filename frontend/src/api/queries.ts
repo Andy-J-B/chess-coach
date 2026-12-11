@@ -70,10 +70,10 @@ export function useSummary(username: string) {
   });
 }
 
-export function useScenarioQueue(username: string) {
+export function useScenarioQueue(username: string, limit = 20) {
   return useQuery({
-    queryKey: ["scenario-queue", username],
-    queryFn: () => fetchScenarioQueue(username, 20),
+    queryKey: ["scenario-queue", username, limit],
+    queryFn: () => fetchScenarioQueue(username, limit),
     enabled: Boolean(username),
   });
 }
