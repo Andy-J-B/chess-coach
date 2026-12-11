@@ -163,7 +163,7 @@ def generate_scenarios(
 ) -> ScenarioGenerateResponse:
     user = _user(session, username)
     body = body or ScenarioGenerateRequest()
-    created = _generate(user, session, body.count, body.focus_tags)
+    created = _generate(user, session, body.count, body.focus_tags, body.focus_key)
     return ScenarioGenerateResponse(created=created)
 
 
@@ -201,6 +201,7 @@ def _generate(
     session: Session,
     count: int,
     focus_tags: list[str] | None,
+    focus_key: str | None = None,
 ) -> int:
     try:
         module = importlib.import_module("app.scenarios.generator")
@@ -209,7 +210,13 @@ def _generate(
     generate = getattr(module, "generate", None)
     if generate is None:
         return 0
-    result: Any = generate(session, user.id, count=count, focus_tags=focus_tags)
+    result: Any = generate(
+        session,
+        user.id,
+        count=count,
+        focus_tags=focus_tags,
+        focus_key=focus_key,
+    )
     if isinstance(result, int):
         return result
     if isinstance(result, list):

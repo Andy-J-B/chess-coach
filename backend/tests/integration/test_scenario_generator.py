@@ -3,11 +3,12 @@ from __future__ import annotations
 import chess
 import pytest
 from app.core.chess_utils import fen_key
-from app.core.types import EngineLine, EvalScore
-from app.db.models import Game, Move, Scenario
+from app.core.types import EngineLine, EvalScore, WeaknessItem
+from app.db.models import Game, Move, MoveTag, Scenario
 from app.scenarios.generator import generate
 from app.scenarios.srs import queue
 from app.scenarios.validator import evaluate_attempt
+from app.tagging.weakness import persist_profile
 from sqlalchemy import select
 
 START = chess.Board().fen()
@@ -176,6 +177,99 @@ def test_generate_respects_focus_tags(db, user):
 
 
 @pytest.mark.integration
+def test_generate_focus_key_tailors_to_opening_theory(db, user):
+    game = _seed_game(db, user)
+    _add_move(db, game, ply=1, win_loss=40.0)
+    _add_move(
+        db,
+        game,
+        ply=2,
+        classification="good",
+        win_after=30.0,
+        win_loss=5.0,
+        tags=[
+            MoveTag(
+                tag="opening_deviation",
+                role="context",
+                details={"eco": "B12", "opening": "Caro-Kann Defense"},
+            )
+        ],
+    )
+
+    created = generate(
+        db,
+        user.id,
+        count=5,
+        focus_key="opening:B12:white",
+        engine=None,
+        cache=_cache(),
+    )
+
+    assert [row.scenario_type for row in created] == ["opening_repair"]
+    assert "B12" in created[0].theme_tags
+    assert "Caro-Kann Defense" in created[0].hint["level1"]
+
+
+@pytest.mark.integration
+def test_queue_prioritizes_opening_weakness_not_just_tactic_tags(db, user):
+    game = _seed_game(db, user)
+    _add_move(db, game, ply=1, win_loss=40.0)
+    _add_move(
+        db,
+        game,
+        ply=2,
+        tags=[
+            MoveTag(
+                tag="opening_deviation",
+                role="context",
+                details={"eco": "B12", "opening": "Caro-Kann Defense"},
+            )
+        ],
+    )
+    opening = _scenario(
+        db,
+        user,
+        solution=["e2e4"],
+        accepted=["e2e4"],
+        scenario_type="opening_repair",
+        theme_tags=("opening_deviation", "B12"),
+    )
+    tactic = _scenario(db, user, solution=["d2d4"], accepted=["d2d4"])
+    persist_profile(
+        db,
+        user.id,
+        "all",
+        [
+            WeaknessItem(
+                key="opening:B12:white",
+                category="opening",
+                label="Caro-Kann as white: 2/3 games leave theory",
+                occurrences=2,
+                sample_size=3,
+                rate=0.67,
+                avg_win_loss=9.0,
+                severity=9.0,
+            ),
+            WeaknessItem(
+                key="tag:missed_fork",
+                category="tactic",
+                label="Missed forks",
+                occurrences=2,
+                sample_size=20,
+                rate=0.1,
+                avg_win_loss=20.0,
+                severity=5.0,
+            ),
+        ],
+        100,
+    )
+
+    rows = queue(db, user.id, limit=10)
+
+    assert [row.id for row in rows] == [opening.id, tactic.id]
+
+
+@pytest.mark.integration
 def test_queue_puts_never_attempted_scenarios_before_due_ones(db, user):
     game = _seed_game(db, user)
     _add_move(db, game)
@@ -186,17 +280,26 @@ def test_queue_puts_never_attempted_scenarios_before_due_ones(db, user):
     assert [row.id for row in rows] == [created[0].id]
 
 
-def _scenario(db, user, *, solution, accepted, fen=START) -> Scenario:
+def _scenario(
+    db,
+    user,
+    *,
+    solution,
+    accepted,
+    fen=START,
+    scenario_type="blunder_fix",
+    theme_tags=("fork",),
+) -> Scenario:
     row = Scenario(
         user_id=user.id,
         fen=fen,
         fen_key=fen_key(fen),
         side_to_move="white",
-        scenario_type="blunder_fix",
+        scenario_type=scenario_type,
         goal="find_best_move",
         accepted_moves=list(accepted),
         solution_pv_uci=list(solution),
-        theme_tags=["fork"],
+        theme_tags=list(theme_tags),
         difficulty=2,
         hint={"level1": "Look for a fork."},
     )

@@ -825,6 +825,17 @@
             "title": "Count",
             "type": "integer"
           },
+          "focus_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus Key"
+          },
           "focus_tags": {
             "anyOf": [
               {

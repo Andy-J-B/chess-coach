@@ -124,6 +124,7 @@ class ScenarioPublic(BaseModel):
 class ScenarioGenerateRequest(BaseModel):
     count: int = Field(default=20, ge=1, le=100)
     focus_tags: list[str] | None = None
+    focus_key: str | None = None
 
 
 class ScenarioGenerateResponse(BaseModel):

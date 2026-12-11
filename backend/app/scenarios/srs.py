@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.types import WeaknessItem
 from app.db.models import Scenario, ScenarioAttempt
+from app.scenarios.focus import focus_for_item, matches_scenario
 from app.tagging.weakness import compute_profile, load_profile
 
 INTERVALS_DAYS = [0, 1, 3, 7, 21]
@@ -74,10 +75,9 @@ def queue(session: Session, user_id: int, limit: int = 10) -> list[Scenario]:
 
 
 def _severity(scenario: Scenario, items: list[WeaknessItem]) -> float:
-    tags = set(scenario.theme_tags or [])
+    tags = list(scenario.theme_tags or [])
     best = 0.0
     for item in items:
-        motif = item.key.split(":")[-1].removeprefix("missed_").removeprefix("allowed_")
-        if motif in tags or item.key in tags:
+        if matches_scenario(scenario.scenario_type, tags, focus_for_item(item)):
             best = max(best, item.severity)
     return best

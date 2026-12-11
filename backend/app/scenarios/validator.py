@@ -71,6 +71,7 @@ class Draft:
     played_win_after: float | None = None
     eval_before_cp: int | None = None  # White POV
     rating: int | None = None
+    context: dict[str, str] | None = None
 
 
 @dataclass(frozen=True)
@@ -268,6 +269,15 @@ def _hints(draft: Draft, best_uci: str) -> dict[str, str]:
         motif or "",
         f"Look for the {motif.replace('_', ' ') if motif else 'best'} idea.",
     )
+    if "opening_deviation" in draft.theme_tags:
+        context = draft.context or {}
+        opening = context.get("opening")
+        eco = context.get("eco")
+        if opening:
+            suffix = f" ({eco})" if eco else ""
+            level1 = f"Recall the {opening}{suffix} main line and the plan behind it."
+        elif eco:
+            level1 = f"Recall the {eco} main line and the plan behind it."
     piece = chess.Board(draft.fen).piece_at(chess.parse_square(best_uci[:2]))
     name = chess.piece_name(piece.piece_type) if piece is not None else "piece"
     return {"level1": level1, "level2": f"Move the {name} from {best_uci[:2]}."}

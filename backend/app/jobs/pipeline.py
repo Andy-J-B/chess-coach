@@ -139,6 +139,7 @@ def _generate_scenarios(session: Session, job: Job, warnings: list[str]) -> None
         user_id,
         count=int(payload.get("count", 20)),
         focus_tags=payload.get("focus_tags"),
+        focus_key=payload.get("focus_key"),
     )
     job_id = job.id
     _progress(session, job_id, "scenarios", 0.99)
