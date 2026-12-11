@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { useGame, useMoveExplanation } from "@/api/queries";
 import { Board } from "@/components/Board";
 import { ClassificationBadge } from "@/components/ClassificationBadge";
@@ -20,15 +20,23 @@ function uciArrow(uci: string | null | undefined, color: string): [string, strin
 export function GameReviewPage() {
   const { id = "" } = useParams();
   const gameId = Number(id);
+  const [searchParams] = useSearchParams();
+  const requestedPly = Number(searchParams.get("ply") ?? "");
   const game = useGame(gameId);
   const [selectedPly, setSelectedPly] = useState(1);
   const [onlyMistakes, setOnlyMistakes] = useState(false);
 
-  useEffect(() => {
-    setSelectedPly(1);
-  }, [gameId]);
-
   const moves = game.data?.moves ?? [];
+
+  useEffect(() => {
+    if (!moves.length) {
+      return;
+    }
+    setSelectedPly(
+      Number.isFinite(requestedPly) && requestedPly >= 1 ? Math.min(moves.length, requestedPly) : 1,
+    );
+  }, [gameId, moves.length, requestedPly]);
+
   const current = moves.find((move) => move.ply === selectedPly) ?? moves[0];
   const mistake = current
     ? ["inaccuracy", "mistake", "blunder"].includes(current.classification ?? "")

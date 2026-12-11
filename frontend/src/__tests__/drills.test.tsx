@@ -34,6 +34,25 @@ describe("Drill player", () => {
     expect(await screen.findByText(/Solved: that is the engine's main line/)).toBeInTheDocument();
     expect(screen.getByText("Solution")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next scenario" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View the original mistake" })).toHaveAttribute(
+      "href",
+      "/games/1?ply=11",
+    );
+    expect(screen.getByRole("link", { name: "Review this pattern" })).toHaveAttribute(
+      "href",
+      "/u/demo/review?focus=tag%3Afork",
+    );
+  });
+
+  it("opens a requested scenario directly from a review link", async () => {
+    renderRoute(<DrillsPage />, {
+      route: "/u/demo/drills?scenario=4",
+      path: "/u/:username/drills",
+    });
+
+    expect(await screen.findByText(/Scenario 4 of 8/)).toBeInTheDocument();
+    expect(screen.getByText("Find the theory move")).toBeInTheDocument();
+    expect(screen.getByText("B12")).toBeInTheDocument();
   });
 
   it("filters the queue to an opening weakness", async () => {

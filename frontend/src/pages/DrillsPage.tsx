@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess } from "chess.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { AttemptResult } from "@/api/client";
@@ -48,13 +48,14 @@ const EMPTY_STATS: Stats = { solved: 0, attempts: 0, hints: 0, timeMs: 0, missed
 export function DrillsPage() {
   const { username = "demo" } = useParams();
   const [searchParams] = useSearchParams();
-  const focus = parseDrillFocus(searchParams.get("focus"));
+  const focus = useMemo(() => parseDrillFocus(searchParams.get("focus")), [searchParams]);
+  const requestedScenario = Number(searchParams.get("scenario") ?? "");
   // Focused sessions need a wider queue so a lower-ranked opening/endgame drill
   // is not hidden behind twenty tactical scenarios.
   const queue = useScenarioQueue(username, focus ? 50 : 20);
 
-  const all = queue.data ?? [];
-  const scenarios = focus ? all.filter(focus.matches) : all;
+  const all = useMemo(() => queue.data ?? [], [queue.data]);
+  const scenarios = useMemo(() => (focus ? all.filter(focus.matches) : all), [all, focus]);
 
   const [index, setIndex] = useState(0);
   const [fen, setFen] = useState<string | null>(null);
@@ -76,6 +77,16 @@ export function DrillsPage() {
 
   const scenario = scenarios[index];
   scenarioId.current = scenario?.id ?? null;
+
+  useEffect(() => {
+    if (!Number.isFinite(requestedScenario) || requestedScenario <= 0 || !scenarios.length) {
+      return;
+    }
+    const found = scenarios.findIndex((item) => item.id === requestedScenario);
+    if (found >= 0) {
+      setIndex(found);
+    }
+  }, [requestedScenario, scenarios]);
 
   useEffect(() => {
     if (!scenario) {
@@ -425,9 +436,29 @@ export function DrillsPage() {
                   <li key={`${san}-${moveIndex}`}>{san}</li>
                 ))}
               </ol>
-              <button type="button" className="btn-primary mt-3" onClick={advance}>
-                {index + 1 >= scenarios.length ? "Finish session" : "Next scenario"}
-              </button>
+              <div className="mt-3 flex flex-wrap gap-2">
+                {scenario.source_game_id && scenario.source_ply ? (
+                  <Link
+                    to={`/games/${scenario.source_game_id}?ply=${scenario.source_ply}`}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    View the original mistake
+                  </Link>
+                ) : null}
+                {scenario.theme_tags[0] ? (
+                  <Link
+                    to={`/u/${username}/review?focus=${encodeURIComponent(
+                      `tag:${scenario.theme_tags[0]}`,
+                    )}`}
+                    className="btn-secondary px-3 py-1.5 text-xs"
+                  >
+                    Review this pattern
+                  </Link>
+                ) : null}
+                <button type="button" className="btn-primary mt-0 text-xs" onClick={advance}>
+                  {index + 1 >= scenarios.length ? "Finish session" : "Next scenario"}
+                </button>
+              </div>
             </div>
           ) : null}
 

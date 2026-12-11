@@ -27,4 +27,12 @@ describe("Game review", () => {
     expect(await screen.findByText(/Re1 was a blunder move/)).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Position after move 11" })).toBeInTheDocument();
   });
+
+  it("opens the exact position from a review link", async () => {
+    renderRoute(<GameReviewPage />, { route: "/games/1?ply=11", path: "/games/:id" });
+
+    expect(await screen.findByText(/Ply 11 \/ 20/)).toBeInTheDocument();
+    expect(await screen.findByText(/Re1 was a blunder move/)).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Position after move 11" })).toBeInTheDocument();
+  });
 });
