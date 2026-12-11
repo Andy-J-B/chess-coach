@@ -256,7 +256,7 @@ def _draft_for(move: Move, top_motifs: list[str]) -> Draft | None:
             side,
             "endgame_drill",
             ScenarioGoal.CONVERT_ADVANTAGE,
-            _with_extra(theme, _endgame_type(move)),
+            _situation_theme("failed_conversion", tags, _endgame_type(move)),
             rating,
         )
     if "failed_to_hold" in tags:
@@ -266,7 +266,7 @@ def _draft_for(move: Move, top_motifs: list[str]) -> Draft | None:
             side,
             "endgame_drill",
             ScenarioGoal.HOLD_POSITION,
-            _with_extra(theme, _endgame_type(move)),
+            _situation_theme("failed_to_hold", tags, _endgame_type(move)),
             rating,
         )
     if "opening_deviation" in tags:
@@ -277,7 +277,7 @@ def _draft_for(move: Move, top_motifs: list[str]) -> Draft | None:
             side,
             "opening_repair",
             ScenarioGoal.FIND_BEST_MOVE,
-            _with_extra(theme, context.get("eco", "")),
+            _situation_theme("opening_deviation", tags, context.get("eco", "")),
             rating,
             context=context,
         )
@@ -335,6 +335,13 @@ def _theme_tags(move: Move, tags: set[str]) -> tuple[str, ...]:
     if not ordered:
         ordered = [move.classification or "tactic"]
     return tuple(ordered[:3])
+
+
+def _situation_theme(situation: str, tags: set[str], *extra: str) -> tuple[str, ...]:
+    """Keep the defining situation first so hints and filters stay on-topic."""
+
+    motifs = sorted(tag for tag in tags if tag in DETECTORS)
+    return _with_extra((situation,), *extra, *motifs)
 
 
 def _with_extra(theme: tuple[str, ...], *extra: str) -> tuple[str, ...]:
