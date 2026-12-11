@@ -68,6 +68,7 @@ def _seed_move(
     classification: str = "blunder",
     tag: str = "hung_piece",
     role: str = "mistake_cause",
+    win_loss: float = 20.0,
 ) -> Move:
     board = chess.Board()
     move = chess.Move.from_uci("e2e4")
@@ -84,8 +85,8 @@ def _seed_move(
             fen_after=board.fen(),
             eval_after_cp=-250,
             win_before=55.0,
-            win_after=35.0,
-            win_loss=20.0,
+            win_after=55.0 - win_loss,
+            win_loss=win_loss,
             accuracy=40.0,
             classification=classification,
             phase="opening",
@@ -286,6 +287,104 @@ async def test_skills_and_weaknesses(api) -> None:
     summary = await client.get(f"/api/users/{user.chesscom_username}/summary")
     assert summary.status_code == 200
     assert summary.json()["summary"]["used_fallback"] is True
+
+
+async def test_mistake_review_returns_navigable_positions(api) -> None:
+    client, factory = api
+    user = _seed_user(factory)
+    blitz = _seed_game(
+        factory,
+        user.id,
+        "review-blitz",
+        time_class="blitz",
+        end_time=datetime.now(UTC) - timedelta(days=1),
+    )
+    rapid = _seed_game(
+        factory,
+        user.id,
+        "review-rapid",
+        time_class="rapid",
+        end_time=datetime.now(UTC),
+    )
+    worst = _seed_move(
+        factory,
+        blitz.id,
+        ply=11,
+        classification="blunder",
+        tag="fork",
+        role="missed_opportunity",
+        win_loss=31.0,
+    )
+    lesser = _seed_move(
+        factory,
+        rapid.id,
+        ply=5,
+        classification="mistake",
+        tag="fork",
+        role="missed_opportunity",
+        win_loss=14.0,
+    )
+    ignored = _seed_move(
+        factory,
+        rapid.id,
+        ply=7,
+        classification="good",
+        tag="hung_piece",
+        role="context",
+        win_loss=1.0,
+    )
+    with factory() as session:
+        scenario = Scenario(
+            user_id=user.id,
+            fen=worst.fen_before,
+            fen_key="review-fen",
+            side_to_move="white",
+            scenario_type="missed_tactic",
+            goal="win_material",
+            accepted_moves=["d2d4"],
+            solution_pv_uci=["d2d4", "d7d5"],
+            theme_tags=["fork"],
+            difficulty=2,
+            source_game_id=blitz.id,
+            source_ply=11,
+            hint={"level1": "Look for a fork."},
+        )
+        session.add(scenario)
+        session.commit()
+        scenario_id = scenario.id
+
+    response = await client.get(f"/api/users/{user.chesscom_username}/mistakes?sort=worst")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["sort"] == "worst"
+    assert body["scope"] == "all"
+    assert body["total"] == 2
+    first = body["items"][0]
+    assert first["move_id"] == worst.id
+    assert first["game_id"] == blitz.id
+    assert first["ply"] == 11
+    assert first["san"] == "e4"
+    assert first["best_san"] == "d4"
+    assert first["classification"] == "blunder"
+    assert first["win_loss"] == 31.0
+    assert first["tags"] == ["fork"]
+    assert first["weakness_key"] == "tag:missed_fork"
+    assert first["opponent"] == "opponent"
+    assert first["scenario_id"] == scenario_id
+    assert all(item["move_id"] != ignored.id for item in body["items"])
+    assert [item["move_id"] for item in body["items"]] == [worst.id, lesser.id]
+
+    focused = await client.get(
+        f"/api/users/{user.chesscom_username}/mistakes?weakness=tag:missed_fork&scope=rapid"
+    )
+    assert focused.status_code == 200
+    focused_body = focused.json()
+    assert focused_body["total"] == 1
+    assert focused_body["items"][0]["move_id"] == lesser.id
+    assert focused_body["items"][0]["weakness_key"] == "tag:missed_fork"
+
+    recent = await client.get(f"/api/users/{user.chesscom_username}/mistakes?sort=recent")
+    assert [item["move_id"] for item in recent.json()["items"]] == [lesser.id, worst.id]
 
 
 async def test_scenario_flow_does_not_leak_solutions(api) -> None:

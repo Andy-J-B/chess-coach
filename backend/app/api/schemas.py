@@ -12,6 +12,7 @@ from app.core.types import (
     Classification,
     CoachExplanation,
     EvalScore,
+    MistakeExample,
     ScenarioGoal,
     ScenarioType,
     SkillDimensionScore,
@@ -108,6 +109,13 @@ class WeaknessesResponse(BaseModel):
     items: list[WeaknessItem]
 
 
+class MistakesResponse(BaseModel):
+    scope: str
+    sort: str
+    total: int
+    items: list[MistakeExample]
+
+
 class ScenarioPublic(BaseModel):
     id: int
     fen: str
@@ -160,6 +168,7 @@ __all__ = [
     "HealthResponse",
     "HintResponse",
     "JobOut",
+    "MistakesResponse",
     "MoveOut",
     "ProfileSummaryResponse",
     "ScenarioGenerateRequest",

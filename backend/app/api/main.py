@@ -9,7 +9,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.routers import games, health, jobs, moves, scenarios, users
+from app.api.routers import games, health, jobs, moves, review, scenarios, users
 from app.core.config import settings
 from app.core.errors import AppError
 
@@ -77,6 +77,7 @@ def create_app() -> FastAPI:
     app.include_router(games.router, prefix="/api")
     app.include_router(scenarios.router, prefix="/api")
     app.include_router(moves.router, prefix="/api")
+    app.include_router(review.router, prefix="/api")
     return app
 
 

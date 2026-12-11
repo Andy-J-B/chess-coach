@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import datetime
 from enum import StrEnum
 from typing import Any, Literal
 
@@ -35,6 +36,28 @@ class WeaknessItem(BaseModel):
     severity: float
     example_move_ids: list[int] = Field(default_factory=list)
     low_confidence: bool = False
+
+
+class MistakeExample(BaseModel):
+    """A real analysed mistake that can be reopened at its exact position."""
+
+    move_id: int
+    game_id: int
+    ply: int
+    san: str
+    best_san: str | None = None
+    classification: Classification | None = None
+    win_loss: float | None = None
+    phase: str | None = None
+    tags: list[str] = Field(default_factory=list)
+    weakness_key: str | None = None
+    opening_name: str | None = None
+    time_class: str | None = None
+    end_time: datetime | None = None
+    opponent: str | None = None
+    result: str | None = None
+    game_url: str | None = None
+    scenario_id: int | None = None
 
 
 class SkillDimensionScore(BaseModel):
