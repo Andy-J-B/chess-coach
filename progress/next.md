@@ -4,5 +4,10 @@
 4. Reference repos — They remain pinned by SHA in docs/REFERENCES.md; no code was vendored. If you want them cloned locally for browsing, say so and I can add a pinned references/ checkout workflow.
 5. Product review — The dashboard/drill copy and visual design are functional MVP defaults; a pass by you on wording and UX priorities would be more valuable than more automated changes.
 
-Improve drills
-practice this doesn't seem tailored? If it says opening was bad or theory was lost, then drill should be tailored to theory, opening
+## Drill tailoring (done)
+- Practice links now filter by the real weakness key; opening, endgame, time and
+  conversion weaknesses get matching scenarios, and opening drills include
+  ECO/name context.
+- Remaining product decision: opening theory losses below the engine's 10 win%
+  lesson threshold are still rejected. If those should become drills too, add an
+  explicit opening-specific threshold rather than lowering the global one.

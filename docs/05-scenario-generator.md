@@ -17,10 +17,21 @@ Convert the user's real mistakes and recurring weaknesses into interactive board
 
 ## Generation pipeline (`generator.py`)
 ```python
-def generate(session, user_id: int, count: int = 20, focus_tags: list[str] | None = None) -> list[Scenario]
+def generate(
+    session,
+    user_id: int,
+    count: int = 20,
+    focus_tags: list[str] | None = None,
+    *,
+    focus_key: str | None = None,
+) -> list[Scenario]
 ```
-1. Candidate selection: read `weakness_profiles`; pick top-K items by severity; pull `example_move_ids` and additional matching moves. If `focus_tags` provided, restrict.
-2. For each candidate build a `Scenario` draft: `fen=fen_before`, `side_to_move`, theme tags from `move_tags`, difficulty heuristic (see below), `source_game_id/ply`.
+1. Candidate selection: read `weakness_profiles`; take the top five items **across all
+   categories**, load matching moves (plus the top moves by win% lost), and interleave the
+   candidate list across weakness ranks. This stops a long tail of tactical blunders from
+   crowding out an opening, endgame, time or conversion weakness. If `focus_key` is
+   provided, restrict to that one weakness; `focus_tags` remains a tag-name filter.
+2. For each candidate build a `Scenario` draft: `fen=fen_before`, `side_to_move`, theme tags from `move_tags`, difficulty heuristic (see below), `source_game_id/ply`. Situation-led drills put the defining tag first (`opening_deviation`, `failed_conversion`, `failed_to_hold`) and append the ECO/endgame type, so hints and filters stay on-topic.
 3. **Validate with engine** (`validator.py`) — a draft is discarded if validation fails:
    - Analyze `fen` with MultiPV=3 at depth ≥ depth used in plan 02 + 2 (use cache).
    - `accepted_moves` = all root moves whose win% (mover POV) is within **3 percentage points** of the best.
@@ -30,10 +41,28 @@ def generate(session, user_id: int, count: int = 20, focus_tags: list[str] | Non
    - Build `solution_pv_uci` from rank-1 PV, trimmed to ≤ 8 plies, and ensure it replays legally.
    - Reject positions where side to move is in a trivially winning/lost state (|eval| > 800 cp **before** the move for non-conversion drills) unless goal is conversion.
    - Reject duplicates by `(user_id, fen_key, scenario_type)`.
-4. **Hints:** deterministic. `hint.level1` = theme text from tags ("Look for a fork"); `hint.level2` = piece/square hint from best move origin square ("Move the knight"). No LLM needed.
+4. **Hints:** deterministic. `hint.level1` = theme text from tags ("Look for a fork"); opening repairs use the stored ECO/name ("Recall the Caro-Kann Defense (B12) main line…"); `hint.level2` = piece/square hint from best move origin square ("Move the knight"). No LLM needed.
 5. **Difficulty (1–5):** from rating of the user, number of accepted moves, PV length, `gap` between best and second best, motif complexity. Document the formula in code.
-6. Mix: aim for ≥ 40% scenarios from user's top-3 weaknesses, rest spread across categories; cap 3 scenarios per source game.
+6. Mix: interleaving guarantees every top-five weakness gets a turn; cap 3 scenarios per source game.
 7. Persist to `scenarios`.
+
+### Weakness key → drill mapping
+
+`app/scenarios/focus.py` translates weakness keys for generation, the SRS queue and
+the frontend focus filter:
+
+| Weakness key | Scenario | Theme / match |
+|---|---|---|
+| `tag:missed_fork` | `missed_tactic` / `recurring_motif` | `fork` |
+| `tag:allowed_fork` | `blunder_fix` | `fork` |
+| `opening:B12:black` | `opening_repair` | `opening_deviation` + `B12` |
+| `endgame:rook` | `endgame_drill` | `failed_conversion`/`failed_to_hold` + `rook` |
+| `time:trouble` | `blunder_fix` | `time_trouble` |
+| `conversion:lost_won` | `blunder_fix` / `endgame_drill` | `lost_won_position` |
+
+Openings with only a bad ply-20 evaluation but no `opening_deviation` example still have
+no drillable position; the queue reports that focus as empty rather than showing
+unrelated drills.
 
 ## Attempt evaluation (`validator.py`)
 ```python

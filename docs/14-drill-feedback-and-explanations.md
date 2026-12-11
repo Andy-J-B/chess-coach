@@ -24,8 +24,10 @@ Make drills teach, not only grade:
 
 `app/scenarios/generator.py`:
 
-1. Reads the user's weakness profile and picks up to 200 candidate user moves
-   ordered by `win_loss` (optionally filtered by `focus_tags`).
+1. Reads the user's top weaknesses across every category and picks candidate
+   moves, interleaving them by weakness rank so opening/endgame/time/conversion
+   weaknesses are not crowded out by tactical blunders. `focus_tags` or
+   `focus_key` narrow generation further.
 2. Builds a draft for:
    - blunders, or mistakes with `win_loss ≥ 15` → `blunder_fix`;
    - `missed_opportunity`/`missed_tactic` → `missed_tactic` or

@@ -8,9 +8,16 @@ pipeline now use the real module instead of returning empty lists.
 ## What was built
 
 ### Generation (`generator.py`)
-- `generate(session, user_id, count=20, focus_tags=None)` selects up to 200
-  candidate user moves ordered by `win_loss`, ranking moves that match the
-  user's top-5 tactical weakness motifs first.
+- `generate(session, user_id, count=20, focus_tags=None, *, focus_key=None)`
+  selects up to 200 candidate user moves plus focused candidates for the top-5
+  weaknesses, then interleaves them across weakness ranks. An opening or endgame
+  weakness is no longer pushed behind a long tail of tactical blunders.
+- `focus_key` restricts a run to one weakness key such as `opening:B12:black`;
+  `app/scenarios/focus.py` maps tactic, opening, endgame, time and conversion
+  keys to the right scenario type and theme tags.
+- Opening repairs carry `opening_deviation` plus ECO and use the stored opening
+  name in the level-1 hint. Endgame drills lead with
+  `failed_conversion`/`failed_to_hold` and the endgame type.
 - Draft mapping covers all five scenario types:
   - `blunder_fix` for blunders and big mistakes (`win_loss ≥ 15`).
   - `missed_tactic` for missed opportunities, with `force_mate` when
@@ -43,10 +50,20 @@ pipeline now use the real module instead of returning empty lists.
 ### Spaced repetition (`srs.py`)
 - Boxes 1–5, intervals `[0, 1, 3, 7, 21]` days, correct promotes, wrong resets.
 - `queue` orders never-attempted drills by weakness severity, then due drills
-  oldest-first. `/api/users/{username}/scenarios` now uses it.
+  oldest-first. Severity now uses the same weakness→scenario mapping, so opening
+  and endgame drills no longer score as zero and sink to the end of the queue.
 - The job pipeline’s `generate_scenarios` stage calls the real generator.
 
+### Frontend focus
+- `DrillsPage` parses `?focus=<weakness key>` with the same category rules and
+  filters by scenario type plus ECO/endgame/theme tag. Opening drills show a
+  "Find the theory move" prompt.
+- A focus with no matching drills shows an honest empty state and a "Show all
+  drills" link instead of silently falling back to unrelated scenarios.
+
 ## Tests / fixtures
+- `tests/unit/test_scenario_focus.py` — weakness-key parsing and scenario
+  matching for tactic/opening/endgame/time/conversion.
 - `tests/unit/test_scenario_validator.py` — accepted-move tolerance, rejection
   rules (too many alternatives, trivial gap, trivial eval, long mate), PV
   trimming/legality, difficulty bounds, SRS transitions, hints.
