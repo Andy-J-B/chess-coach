@@ -176,6 +176,25 @@ class WeaknessItem(BaseModel):
     severity: float          # rate * avg_win_loss, used for ranking
     example_move_ids: list[int]   # up to 10, worst first
 
+class MistakeExample(BaseModel):
+    move_id: int
+    game_id: int
+    ply: int
+    san: str
+    best_san: str | None
+    classification: str | None
+    win_loss: float | None
+    phase: str | None
+    tags: list[str]
+    weakness_key: str | None      # WeaknessItem.key to filter by, if any
+    opening_name: str | None
+    time_class: str
+    end_time: datetime
+    opponent: str | None
+    result: str
+    game_url: str
+    scenario_id: int | None       # linked drill, when the generator produced one
+
 class SkillDimensionScore(BaseModel):
     key: Literal["tactics","opening","endgame","time_management","overall_accuracy"]
     score: float             # 0-100
@@ -221,6 +240,7 @@ GET  /api/users/{username}/games               -> paginated GameSummary[]
 GET  /api/games/{game_id}                      -> GameDetail (moves + evals + tags)
 GET  /api/users/{username}/skills              -> SkillDimensionScore[]
 GET  /api/users/{username}/weaknesses          -> WeaknessItem[]
+GET  /api/users/{username}/mistakes            -> MistakeExample[] (scope/focus/sort)
 POST /api/users/{username}/scenarios/generate  -> {created: int}
 GET  /api/users/{username}/scenarios/queue     -> Scenario[]
 GET  /api/scenarios/{id}

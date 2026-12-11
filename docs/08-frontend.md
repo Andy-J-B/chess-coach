@@ -4,7 +4,7 @@
 **Owns:** `frontend/`
 
 ## Goal
-A clean, fast UI to: sync games, review games move-by-move with engine eval and coach explanations, view skill and weakness dashboards, and play interactive drills.
+A clean, fast UI to: sync games, review games move-by-move with engine eval and coach explanations, view skill and weakness dashboards, revisit costly mistakes at their exact positions, and play interactive drills.
 
 ## Stack
 Vite + React 18 + TypeScript (strict), React Router, TanStack Query, `react-chessboard` (board UI), `chess.js` (client-side move validation/legal moves only — **never** for evaluation), Recharts (eval graph, radar), Tailwind CSS, `openapi-typescript` + `openapi-fetch` for typed client, MSW for mocks, Vitest + Testing Library + Playwright (smoke e2e).
@@ -24,19 +24,27 @@ Note: `chessground` is a valid alternative board library; stay with `react-chess
 ### `/u/:username` Dashboard
 - **Skill radar** (Recharts) for `tactics, opening, endgame, time_management` with baseline overlay; below, cards per dimension: score, delta vs baseline, trend arrow, confidence badge, "estimated baseline" tooltip, expandable `components`.
 - Scope tabs: All / Bullet / Blitz / Rapid.
-- **Weakness list**: ranked `WeaknessItem`s with rate, severity bar, "Practice this" button → `/u/:username/drills?focus=<key>` and "See examples" → opens linked moves.
+- **Weakness list**: ranked `WeaknessItem`s with rate, severity bar, "Practice this" → `/u/:username/drills?focus=<key>` and "Review N mistakes" → `/u/:username/review?focus=<key>`.
 - **Coach summary** panel (`GET /summary`) with loading skeleton and "fallback" label if `used_fallback`.
 - Recent games table (result, accuracy, blunders, opening) → game review.
+
+### `/u/:username/review` Mistake Review
+- Fetch `GET /users/{username}/mistakes` with scope, weakness focus and sort (`worst` = win% lost, `recent` = game end time).
+- Card per stored mistake: classification, played SAN, engine-preferred SAN, win% lost, phase/tags, opening, opponent, result and date.
+- "Open this position" → `/games/:id?ply=N`; "Practise this drill" → `/u/:username/drills?scenario=<id>` when a scenario is linked, otherwise the weakness-focused drill queue.
+- Show server-provided facts only: no new evaluation and no claim that alternative moves are accepted.
 
 ### `/games/:id` Game Review
 - Left: `Board` component (orientation = user color), move navigation (keyboard ←/→/Home/End), highlight last move, optional engine best-move arrow (green) and played-move arrow (red) for selected mistake.
 - Right: move list in SAN pairs with classification icons/colors (blunder ??, mistake ?, inaccuracy ?!), tags as chips, clock/time spent column.
 - Below: **eval graph** (win% over plies, user POV) with markers on blunders; clicking jumps to ply. Phase bands shaded.
 - **Coach panel**: when a mistake move is selected, fetch `GET /moves/{id}/explanation`; show headline, what happened, better line (clicking SAN plays the line on a *preview board* without altering main state), lesson, and "Drill this position" if a scenario exists (match by source move).
+- Deep link `?ply=N` selects that ply. For a user mistake with a stored `best_uci`, "Try this position again" opens `fen_before` on an interactive board; the client only checks the attempt against the stored `best_uci` (no engine call) and shows the stored `best_san` for comparison.
 - Filter toggle: "Only my mistakes".
 
 ### `/u/:username/drills` Drill Player
-- Fetch `GET /scenarios/queue`; show one at a time: theme label (no spoilers beyond hint tag), difficulty, progress `3/10`.
+- Fetch `GET /scenarios/queue`; show one at a time: theme label (no spoilers beyond hint tag), difficulty, progress `3/10`. `?scenario=<id>` opens that exact scenario.
+- After solving, link back to the source game position (`?ply=N`) and, when the scenario is tagged, to the matching weakness review.
 - Interactive board: user drags a legal move (validated by `chess.js`) → `POST /attempts {moves_uci}`. Response drives UI: wrong → shake + feedback + retry (max 3 then offer reveal); correct → show feedback; if `next_opponent_move` returned, animate it and await user's next move; when `done` → show full solution line and "Next".
 - Hint button → `GET /hint?level=1` then `2`; track hints used.
 - Keyboard accessible; touch support (tap-to-move option for mobile).
@@ -53,10 +61,11 @@ Note: `chessground` is a valid alternative board library; stay with `react-chess
 - Theming: light/dark via CSS variables.
 
 ## Acceptance criteria
-- With `VITE_USE_MOCKS=true`, all four routes work end-to-end with no backend.
+- With `VITE_USE_MOCKS=true`, all routes work end-to-end with no backend.
 - Typed client compiles; `tsc --noEmit` and ESLint clean.
 - Drill flow component test: wrong move → feedback; correct move → completion; multi-step scenario handled.
-- Game review: keyboard navigation test; selecting a mistake shows arrows and loads explanation.
+- Game review: keyboard navigation test; selecting a mistake shows arrows and loads explanation; `?ply=N` opens the exact position and retrying compares against the stored best move.
+- Mistake review: list, weakness filter and sort are driven by the API and link back to the game ply and drill.
 - Lighthouse a11y ≥ 90 on dashboard.
 - Playwright smoke test against mocks: sync → dashboard → open game → solve a drill.
 

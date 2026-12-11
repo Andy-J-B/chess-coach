@@ -30,6 +30,7 @@ FastAPI app `app.api.main:app`; routers per resource; OpenAPI served at `/openap
 | `GET /games/{id}` | | `GameDetail`: game fields + `moves[]` (ply, san, uci, fen_after, eval (white POV cp/mate), win_before/after for user POV, classification, phase, clock_ms_after, tags[], best_uci, best_san) |
 | `GET /users/{username}/skills` | `?scope=all` | `{scope, computed_at, window_games, dimensions: SkillDimensionScore[]}` |
 | `GET /users/{username}/weaknesses` | `?scope=all` | `{scope, items: WeaknessItem[]}` |
+| `GET /users/{username}/mistakes` | `?scope=all&weakness=<key>&sort=worst|recent&limit=20` | `{scope, sort, total, items: MistakeExample[]}`; each item carries `game_id`, `ply`, `san`, `best_san`, `classification`, `win_loss`, tags, `weakness_key`, opening/date/opponent/result and an optional linked `scenario_id` |
 | `GET /users/{username}/summary` | | Coach profile summary (plan 06 `explain_profile`) |
 | `POST /users/{username}/scenarios/generate` | `{count?: 20, focus_tags?: [str]}` | `{created: int}` |
 | `GET /users/{username}/scenarios/queue` | `?limit=10` | `Scenario[]` (no solution fields: omit `solution_pv_uci` and `accepted_moves`; return `hint` level counts only) |
@@ -44,6 +45,7 @@ Semantics:
 - Error format: `{type, title, status, detail, code}`.
 - Pagination: opaque cursor (base64 of `end_time,id`).
 - Scenario endpoints must **not leak solutions** until `done` or `reveal=true`.
+- Mistake review reads stored engine output and detector tags only; it never reevaluates a position. `sort=worst` orders by stored win% lost, `sort=recent` by game end time.
 - Add `ETag`/`Cache-Control: no-store` for job polling; skills/weaknesses may be cached for 60 s.
 - No auth in MVP, but put all user-scoped routes behind a dependency `get_user(username)` so auth can be added later. Simple per-IP rate limiting (e.g. `slowapi`): sync endpoint 5/hour.
 
