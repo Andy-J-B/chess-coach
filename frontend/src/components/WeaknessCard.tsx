@@ -46,18 +46,6 @@ export function WeaknessCard({
         >
           Review {item.occurrences} mistake{item.occurrences === 1 ? "" : "s"}
         </Link>
-        {item.example_move_ids?.length ? (
-          <details className="text-xs text-ink-muted">
-            <summary className="cursor-pointer select-none hover:text-ink">See examples</summary>
-            <ul className="mt-2 flex flex-wrap gap-1">
-              {item.example_move_ids.map((moveId) => (
-                <li key={moveId} className="chip">
-                  move #{moveId}
-                </li>
-              ))}
-            </ul>
-          </details>
-        ) : null}
       </div>
     </article>
   );

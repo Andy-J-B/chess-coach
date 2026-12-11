@@ -19,5 +19,10 @@ describe("Dashboard", () => {
     expect(rapid).toHaveAttribute("aria-selected", "true");
 
     expect(screen.getAllByRole("link", { name: "Practice this" }).length).toBeGreaterThan(0);
+    expect(screen.getByRole("link", { name: "Review 6 mistakes" })).toHaveAttribute(
+      "href",
+      "/u/demo/review?focus=tag%3Amissed_fork",
+    );
+    expect(screen.queryByText("See examples")).not.toBeInTheDocument();
   });
 });
