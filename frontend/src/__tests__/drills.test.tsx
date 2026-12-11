@@ -36,6 +36,38 @@ describe("Drill player", () => {
     expect(screen.getByRole("button", { name: "Next scenario" })).toBeInTheDocument();
   });
 
+  it("filters the queue to an opening weakness", async () => {
+    renderRoute(<DrillsPage />, {
+      route: "/u/demo/drills?focus=opening%3AB12%3Ablack",
+      path: "/u/:username/drills",
+    });
+
+    expect(await screen.findByText(/Scenario 1 of 1/)).toBeInTheDocument();
+    expect(screen.getByText(/focused on opening B12 as black/)).toBeInTheDocument();
+    expect(screen.getByText("Find the theory move")).toBeInTheDocument();
+    expect(screen.getByText("B12")).toBeInTheDocument();
+  });
+
+  it("keeps tactic filters working", async () => {
+    renderRoute(<DrillsPage />, {
+      route: "/u/demo/drills?focus=tag%3Amissed_fork",
+      path: "/u/:username/drills",
+    });
+
+    expect(await screen.findByText(/Scenario 1 of 1/)).toBeInTheDocument();
+    expect(screen.getByText(/focused on fork/)).toBeInTheDocument();
+  });
+
+  it("does not silently fall back to unrelated drills", async () => {
+    renderRoute(<DrillsPage />, {
+      route: "/u/demo/drills?focus=opening%3AC99%3Awhite",
+      path: "/u/:username/drills",
+    });
+
+    expect(await screen.findByText(/No opening C99 as white drills yet/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Show all drills" })).toBeInTheDocument();
+  });
+
   it("reveals the solution after three wrong attempts", async () => {
     const user = userEvent.setup();
     renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });

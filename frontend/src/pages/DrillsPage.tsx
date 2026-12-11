@@ -7,6 +7,7 @@ import { Board } from "@/components/Board";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Loading } from "@/components/Loading";
 import { TagChip } from "@/components/TagChip";
+import { parseDrillFocus } from "@/lib/drillFocus";
 
 function applyUci(fen: string, uci: string): string | null {
   try {
@@ -47,13 +48,11 @@ const EMPTY_STATS: Stats = { solved: 0, attempts: 0, hints: 0, timeMs: 0, missed
 export function DrillsPage() {
   const { username = "demo" } = useParams();
   const [searchParams] = useSearchParams();
-  const focus = searchParams.get("focus");
+  const focus = parseDrillFocus(searchParams.get("focus"));
   const queue = useScenarioQueue(username);
 
-  const motif = focus?.split(":")[1]?.replace(/^(missed_|allowed_)/, "");
   const all = queue.data ?? [];
-  const filtered = motif ? all.filter((scenario) => scenario.theme_tags.includes(motif)) : all;
-  const scenarios = filtered.length ? filtered : all;
+  const scenarios = focus ? all.filter(focus.matches) : all;
 
   const [index, setIndex] = useState(0);
   const [fen, setFen] = useState<string | null>(null);
@@ -102,6 +101,25 @@ export function DrillsPage() {
     );
   }
   if (!scenario) {
+    if (focus && all.length > 0) {
+      return (
+        <div className="card mx-auto max-w-xl text-center">
+          <h1 className="text-xl font-semibold">No {focus.label} drills yet</h1>
+          <p className="mt-2 text-sm text-ink-muted">
+            Your queue has {all.length} drill{all.length === 1 ? "" : "s"}, but none practise this
+            weakness yet. Sync more games so the generator has examples to work from.
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            <Link to={`/u/${username}/drills`} className="btn-primary">
+              Show all drills
+            </Link>
+            <Link to={`/u/${username}`} className="btn-secondary">
+              Back to dashboard
+            </Link>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="card mx-auto max-w-xl text-center">
         <h1 className="text-xl font-semibold">No drills yet</h1>
@@ -300,7 +318,7 @@ export function DrillsPage() {
           <h1 className="text-2xl font-bold">Drills</h1>
           <p className="text-sm text-ink-muted">
             Scenario {index + 1} of {scenarios.length}
-            {focus ? ` · focused on ${motif?.replaceAll("_", " ")}` : ""}
+            {focus ? ` · focused on ${focus.label}` : ""}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-1">
@@ -325,10 +343,15 @@ export function DrillsPage() {
         <aside className="space-y-4">
           <div className="card">
             <h2 ref={promptRef} tabIndex={-1} className="text-sm font-semibold outline-none">
-              Find the best move
+              {scenario.scenario_type === "opening_repair"
+                ? "Find the theory move"
+                : "Find the best move"}
             </h2>
             <p className="mt-1 text-xs text-ink-muted">
-              Goal: {scenario.goal.replaceAll("_", " ")}. Drag a piece or type a move.
+              {scenario.scenario_type === "opening_repair"
+                ? "Recall the opening plan and play the move that keeps it on track."
+                : `Goal: ${scenario.goal.replaceAll("_", " ")}.`}{" "}
+              Drag a piece or type a move.
             </p>
 
             <form className="mt-3 flex gap-2" onSubmit={onMoveInput}>
