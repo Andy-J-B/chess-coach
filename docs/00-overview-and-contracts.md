@@ -26,7 +26,7 @@ Chess Helper ingests a user's recent Chess.com games, analyzes them deterministi
 | Chess | `python-chess`, Stockfish 16+ binary (UCI) |
 | DB | PostgreSQL 16 (also used as eval cache and job queue; **no Redis in MVP**) |
 | Jobs | DB-backed queue (`jobs` table, `SELECT ... FOR UPDATE SKIP LOCKED`), one or more worker processes |
-| LLM | Configurable provider (`anthropic`, `google`, `openai`, `openai_compatible`); model from `LLM_MODEL` (`COACH_MODEL` remains a compatibility alias). See plan 13 |
+| LLM | OpenRouter via its OpenAI-compatible Chat Completions API (`OPENROUTER_API_KEY`, `COACH_MODEL` as an OpenRouter slug). `ANTHROPIC_API_KEY` remains a compatibility fallback; see plan 13 |
 | Frontend | React 18 + Vite + TypeScript, `react-chessboard`, `chess.js`, TanStack Query, Recharts |
 | Tooling | `uv` or `pip-tools`, `ruff`, `mypy`, `pytest`, `vitest`, Docker Compose |
 

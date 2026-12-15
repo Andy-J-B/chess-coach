@@ -24,8 +24,11 @@ templates when no key or invalid output is available, and caches results.
 
 ### LLM client (`client.py`)
 - `LLMClient.complete(system, user) -> str` protocol for injection in tests.
-- `AnthropicClient` uses `COACH_MODEL`, temperature 0.1, 400 max tokens, 20 s
-  timeout. `default_client()` returns `None` when `ANTHROPIC_API_KEY` is unset.
+- `OpenRouterClient` posts to OpenRouter's OpenAI-compatible chat endpoint with
+  JSON mode, `COACH_MODEL` (OpenRouter slug), temperature 0.1, 400 max tokens and
+  a 20 s timeout. `default_client()` returns `None` when no key is configured.
+- `AnthropicClient` remains available for backwards compatibility when only
+  `ANTHROPIC_API_KEY` is set.
 
 ### Validation (`validator.py`)
 - Strict Pydantic parsing with extra fields forbidden.
@@ -40,7 +43,7 @@ templates when no key or invalid output is available, and caches results.
 - `used_fallback=true` is surfaced through the API.
 
 ### Service & caching (`service.py`)
-- Cache key is `sha256(facts + prompt_version + model)`; stored in
+- Cache key is `sha256(facts + prompt_version + provider:model)`; stored in
   `coach_explanations` with raw text, validation flag and fallback flag.
 - One retry on invalid JSON/output, then template fallback.
 - Template fallback is cached under model `template`, so adding a key later
@@ -61,16 +64,19 @@ templates when no key or invalid output is available, and caches results.
   rules.
 - `tests/unit/test_coach_prompts.py` — prompt snapshot, template facts,
   generic/time-trouble lessons, profile priority cap.
+- `tests/unit/test_coach_client.py` — OpenRouter request shape, JSON mode,
+  custom base URL, HTTP/network/malformed-response fallbacks, provider-aware
+  cache key and factory selection.
 - `tests/integration/test_coach_service.py` — valid LLM output cached after one
-  call, invalid output retried twice then fallback, no-key template path,
-  non-explainable rejection, profile LLM/fallback, template cache model,
-  rate-limiter window.
+  call, provider-separated cache entries, invalid output retried twice then
+  fallback, no-key template path, non-explainable rejection, profile
+  LLM/fallback, template cache model, rate-limiter window.
 - Full suite: `251 passed, 4 deselected`; ruff/format/mypy (now including
   `app/coach`) clean.
 
 ## Things to note / limitations
-- No native JSON mode is requested; the service relies on the prompt plus strict
-  Pydantic parsing and one retry.
+- OpenRouter requests native JSON mode; the Anthropic compatibility path relies
+  on the prompt plus strict Pydantic parsing and one retry.
 - The hourly limiter is in-process, like the sync limiter; multi-worker
   deployments need shared state.
 - Profile validation does not enforce numeric claims (weakness rates) as

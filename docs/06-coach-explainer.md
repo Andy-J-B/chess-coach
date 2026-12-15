@@ -48,7 +48,12 @@ All SAN conversion happens here. Build `allowed_san_tokens` as the set of SAN mo
 - Profile prompt analogous, with output `{"summary": str, "priorities": [{"title": str, "why": str, "practice": str}]}` (≤ 3 priorities).
 
 ## Step 3 — LLM client (`client.py`)
-Anthropic SDK; model from `COACH_MODEL`; temperature 0–0.2; max tokens ~400; request JSON-only output and parse strictly with pydantic; timeout 20 s; 1 retry on invalid JSON. If `ANTHROPIC_API_KEY` missing → skip straight to fallback.
+OpenRouter's OpenAI-compatible Chat Completions API; model from `COACH_MODEL`
+as an OpenRouter slug (for example `anthropic/claude-haiku-5.5`); temperature
+0–0.2; max tokens ~400; request JSON output with `response_format`; timeout
+20 s; 1 retry on invalid JSON. If `OPENROUTER_API_KEY` is missing, fall back to
+`ANTHROPIC_API_KEY` for backwards compatibility; if neither key is set, skip
+straight to the template fallback.
 
 ## Step 4 — Output validator (`validator.py`, deterministic)
 Reject (and retry once, then fall back) when:
@@ -67,7 +72,7 @@ Deterministic sentences from facts: e.g. "{played_san} dropped your winning chan
 def explain_move(session, move_id: int) -> CoachExplanation
 def explain_profile(session, user_id: int, scope: str = "all") -> CoachExplanation
 ```
-- `cache_key = sha256(canonical_json(facts) + prompt_version + model)`. Look up `coach_explanations` first.
+- `cache_key = sha256(canonical_json(facts) + prompt_version + provider:model)`. Look up `coach_explanations` first.
 - Persist `validated`, `used_fallback`, raw LLM text (for audit).
 - Only explain user moves classified `inaccuracy+` (return 404-style error otherwise).
 - Rate-limit guard: max N LLM calls per user per hour (config).

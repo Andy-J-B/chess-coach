@@ -4,32 +4,44 @@
 **Owns:** `backend/app/coach/client.py`, new `backend/app/coach/providers/`,
 config, coach cache key and provider metadata
 
-**Status:** planned. Nothing in this plan is implemented yet.
+**Status:** partially implemented. OpenRouter (OpenAI-compatible) and Anthropic
+adapters live in `app/coach/client.py`. A `providers/` package, Gemini/OpenAI
+adapters, the `LLM_PROVIDER` switch and a `coach_explanations.provider` column
+remain planned.
 
 ## Goal
 
-Allow the coach to use Gemini, OpenAI, an OpenAI-compatible endpoint, or
-Anthropic without changing the coach facts, prompts, validator, templates or
-frontend. The hard rule stays the same:
+Allow the coach to use Gemini, OpenAI, an OpenRouter endpoint, or Anthropic
+without changing the coach facts, prompts, validator, templates or frontend. The
+hard rule stays the same:
 
 > The LLM only rewrites verified facts. It never produces moves, evaluations,
 > tags or scores.
 
 ## Current state
 
-- `app/coach/client.py` defines `LLMClient.complete(system, user) -> str` and a
-  single `AnthropicClient`.
-- `default_client()` reads `ANTHROPIC_API_KEY` and `COACH_MODEL`; an empty key
-  returns `None` and the service uses the template fallback.
+- `app/coach/client.py` defines `LLMClient.complete(system, user) -> str` plus
+  `provider`/`model` attributes, `OpenRouterClient`, `AnthropicClient` and
+  `default_client()`.
+- `default_client()` prefers `OPENROUTER_API_KEY`; an empty OpenRouter key falls
+  back to `ANTHROPIC_API_KEY`; no key returns `None` and the service uses the
+  template fallback.
+- `COACH_MODEL` defaults to an OpenRouter slug
+  (`anthropic/claude-haiku-5.5`). `OPENROUTER_BASE_URL`, `OPENROUTER_SITE_URL`
+  and `OPENROUTER_APP_NAME` are configurable.
 - `app/coach/service.py` calls `default_client()`, builds facts/prompts, parses
   JSON, validates it, retries once on invalid output, then falls back.
-- The cache key is `sha256(facts + PROMPT_VERSION + model)`. It does not include
-  a provider, so the same model name on two providers could collide.
-- `coach_explanations` stores `model` but not `provider`.
+- The cache key is `sha256(facts + PROMPT_VERSION + provider:model)`, so the same
+  model name on two providers cannot collide. `coach_explanations.model` stores
+  the model name; a dedicated `provider` column is still planned.
+- OpenRouter requests JSON mode with
+  `response_format={"type": "json_object"}`. Anthropic keeps the prompt-only JSON
+  contract.
 
-## Design: provider adapters behind the existing protocol
+## Remaining design: provider adapters behind the existing protocol
 
-Keep the protocol unchanged:
+The current `client.py` is intentionally small. When more providers are needed,
+split it as follows. Keep the protocol unchanged:
 
 ```python
 class LLMClient(Protocol):
@@ -50,18 +62,24 @@ The existing `LLMClient` import path can re-export for compatibility.
 ### Configuration
 
 ```dotenv
-# New canonical settings
-LLM_PROVIDER=anthropic          # anthropic|openai|openai_compatible|google|none
+# Implemented now (OpenRouter)
+OPENROUTER_API_KEY=
+OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
+OPENROUTER_SITE_URL=
+OPENROUTER_APP_NAME=chess-helper
+COACH_MODEL=anthropic/claude-haiku-5.5
+
+# Backwards-compatible Anthropic fallback
+ANTHROPIC_API_KEY=
+
+# Planned canonical settings
+LLM_PROVIDER=openrouter         # anthropic|openai|openai_compatible|google|none
 LLM_API_KEY=
 LLM_MODEL=
-LLM_BASE_URL=                   # only for openai_compatible (and optional for openai)
+LLM_BASE_URL=
 LLM_MAX_TOKENS=400
 LLM_TEMPERATURE=0.1
 LLM_TIMEOUT_S=20
-
-# Backwards compatible aliases
-ANTHROPIC_API_KEY=              # used when LLM_PROVIDER=anthropic and LLM_API_KEY is empty
-COACH_MODEL=claude-3-5-sonnet-latest
 ```
 
 `LLM_PROVIDER=none` (or no key) disables the LLM path and uses templates. If

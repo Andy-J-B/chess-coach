@@ -81,7 +81,7 @@ Key environment variables (see `.env.example`):
 |---|---|
 | `DATABASE_URL` | SQLAlchemy URL; default points at Compose Postgres on 5433 |
 | `STOCKFISH_PATH` / `ENGINE_*` | engine binary, depth, threads, hash, pool size |
-| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | coach LLM provider (plan 13); empty key means template fallback. `ANTHROPIC_API_KEY` / `COACH_MODEL` remain compatibility aliases |
+| `OPENROUTER_API_KEY` / `COACH_MODEL` | coach LLM via OpenRouter (plan 13); empty key means template fallback. `COACH_MODEL` must be an OpenRouter slug such as `anthropic/claude-haiku-5.5`. `ANTHROPIC_API_KEY` remains a compatibility fallback |
 | `CHESSCOM_USER_AGENT` | required descriptive User-Agent for Chess.com |
 | `VITE_API_URL` / `VITE_USE_MOCKS` | frontend API base and MSW mock mode |
 
@@ -118,7 +118,7 @@ The implementation follows the build order in `docs/00`:
 | D | integration/tuning | e2e test, CI, bundle split | `progress/10-integration-and-tuning.md` |
 | 11 | accounts/auth/sessions | `app/auth` (planned), `accounts`, `user_sessions` | `docs/11-accounts-and-auth.md` |
 | 12 | incremental sync/coverage/focus | `app/ingestion`, `app/jobs`, sync status API | `docs/12-sync-lifecycle-and-coverage.md` |
-| 13 | configurable LLM providers | `app/coach/providers` (planned) | `docs/13-llm-provider-abstraction.md` |
+| 13 | OpenRouter coach provider (other providers planned) | `app/coach/client.py` | `docs/13-llm-provider-abstraction.md`, `progress/13-openrouter-provider.md` |
 | 14 | drill feedback/"why" explanations | `app/scenarios`, `DrillsPage` | `docs/14-drill-feedback-and-explanations.md` |
 
 Plan docs are authoritative over this file. If they disagree, follow the plan
@@ -208,7 +208,7 @@ infrastructure failure fails the job.
 - Facts builders are the only place SAN/POV conversion happens.
 - The validator rejects unknown SAN, win% mismatches >1.5 points, cp/pawn
   numbers that do not match facts, invented motifs and unknown `drill_tag`s.
-- Cache key = `sha256(facts + PROMPT_VERSION + model)`.
+- Cache key = `sha256(facts + PROMPT_VERSION + provider:model)`.
 - Template results are cached under model `"template"`, so adding an API key
   later does not return stale fallback text.
 - No API key or invalid output must still return a coherent template response.
@@ -302,7 +302,7 @@ infrastructure failure fails the job.
   engine-chosen reply.
 - The demo seed contains curated skills/weaknesses/scenarios; a real sync
   replaces computed rows but does not delete curated drills.
-- The LLM path is tested with fakes; live Anthropic output quality is not part of
+- The LLM path is tested with fakes; live OpenRouter output quality is not part of
   CI.
 - Reference repositories are pinned by commit SHA in `docs/REFERENCES.md` and
   are not vendored. Do not copy AGPL/GPL code.
