@@ -1,8 +1,9 @@
 # Plan 13 (partial) — OpenRouter coach provider — DONE
 
-**Status:** OpenRouter is implemented and is the default coach provider. The
-rest of plan 13 (a `providers/` package, Gemini/OpenAI adapters, `LLM_PROVIDER`
-and a `coach_explanations.provider` column) remains planned.
+**Status:** OpenRouter is implemented and is the default coach provider, and
+`coach_explanations.provider` is persisted with a backfill. The rest of plan 13
+(a `providers/` package, Gemini/OpenAI adapters and `LLM_PROVIDER`) remains
+planned.
 
 ## What changed
 
@@ -28,6 +29,11 @@ and a `coach_explanations.provider` column) remains planned.
 - `app/coach/service.py`
   - Cache key is now `sha256(facts + PROMPT_VERSION + provider:model)`.
   - Template fallback keys use the `template:template` identity.
+  - `_store()` persists `provider` next to `model`.
+- `app/db/models.py` + `alembic/versions/0003_coach_provider.py`
+  - Added `coach_explanations.provider` (`VARCHAR(32)`, not null).
+  - Backfill: template rows → `template`, old non-template rows → `anthropic`,
+    rows whose model contains `/` → `legacy` (provider cannot be proven).
 - `.env.example`, docs and coach README updated for OpenRouter.
 
 ## Why this shape
@@ -43,13 +49,14 @@ validator and templates were not changed.
   custom base URL, HTTP/network/malformed response handling, provider-aware
   cache key.
 - `tests/integration/test_coach_service.py` — a second provider with the same
-  model name does not reuse the first provider's cache row.
+  model name does not reuse the first provider's cache row; stored rows carry
+  the expected provider/model.
+- `tests/test_migrations.py` — migration drift plus the provider backfill for
+  template, Anthropic-era and unknown/newer rows.
 - Existing coach unit/integration suites still pass.
 
 ## Follow-ups
 
-- Add `coach_explanations.provider` and backfill old rows when the rest of plan
-  13 lands.
 - Split adapters into `app/coach/providers/` and add Gemini/OpenAI plus
   `LLM_PROVIDER`.
 - Run a live OpenRouter smoke test with a real key and a representative

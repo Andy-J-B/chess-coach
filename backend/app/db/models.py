@@ -257,6 +257,7 @@ class CoachExplanationRow(Base):
     subject_id: Mapped[int] = mapped_column(Integer, nullable=False)
     facts: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     prompt_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
     model: Mapped[str] = mapped_column(String(128), nullable=False)
     text: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     validated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)

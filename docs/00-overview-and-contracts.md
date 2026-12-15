@@ -119,8 +119,8 @@ scenario_attempts(id, scenario_id FK, user_id FK, attempted_at, moves_uci JSONB,
                   correct BOOL, time_ms INT, box INT /* Leitner box after attempt */, due_at)
 
 coach_explanations(id, cache_key TEXT UNIQUE, subject_type TEXT, subject_id INT,
-                   facts JSONB, prompt_version TEXT, model TEXT, text JSONB, validated BOOL,
-                   used_fallback BOOL, created_at)
+                   facts JSONB, prompt_version TEXT, provider TEXT, model TEXT, text JSONB,
+                   validated BOOL, used_fallback BOOL, created_at)
 
 archive_cache(id, user_id FK, archive_url TEXT, etag TEXT, fetched_at, UNIQUE(user_id, archive_url))
 
@@ -144,8 +144,6 @@ user_sync_state(user_id PK FK users.id, job_id FK jobs.id NULL, status TEXT, sta
                 message TEXT NULL, progress REAL, started_at, finished_at, last_success_at,
                 last_error TEXT NULL, new_games_last_sync INT, focus TEXT NULL,
                 target_games INT NULL, history_complete BOOL, coverage JSONB NULL)
-
-coach_explanations.provider TEXT NOT NULL DEFAULT 'legacy'   -- plan 13
 
 scenarios.facts JSONB NULL                                   -- plan 14
 ```

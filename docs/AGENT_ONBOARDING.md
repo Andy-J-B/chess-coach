@@ -33,7 +33,7 @@ backend/                  Python 3.12, FastAPI, SQLAlchemy 2, Stockfish
   app/auth/               accounts, sessions, password hashing (planned, plan 11)
   app/jobs/               DB-backed job queue, worker, sync pipeline
   app/api/                FastAPI routers, schemas, fallbacks
-  alembic/                migrations (0001–0002 now; 0003–0006 planned)
+  alembic/                migrations (0001–0003 now; 0004–0006 planned)
   scripts/                seed_demo, build_scoring_baselines, update_openapi_snapshot
   tests/                  unit + integration + engine tests, fixtures
 frontend/                 React 18 + Vite + TypeScript
@@ -209,6 +209,8 @@ infrastructure failure fails the job.
 - The validator rejects unknown SAN, win% mismatches >1.5 points, cp/pawn
   numbers that do not match facts, invented motifs and unknown `drill_tag`s.
 - Cache key = `sha256(facts + PROMPT_VERSION + provider:model)`.
+- `coach_explanations` stores both `provider` and `model` for audit; template
+  rows use `provider="template"`, `model="template"`.
 - Template results are cached under model `"template"`, so adding an API key
   later does not return stale fallback text.
 - No API key or invalid output must still return a coherent template response.

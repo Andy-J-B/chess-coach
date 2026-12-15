@@ -44,7 +44,8 @@ templates when no key or invalid output is available, and caches results.
 
 ### Service & caching (`service.py`)
 - Cache key is `sha256(facts + prompt_version + provider:model)`; stored in
-  `coach_explanations` with raw text, validation flag and fallback flag.
+  `coach_explanations` with provider, model, raw text, validation flag and
+  fallback flag.
 - One retry on invalid JSON/output, then template fallback.
 - Template fallback is cached under model `template`, so adding a key later
   produces real LLM text instead of a stale fallback.

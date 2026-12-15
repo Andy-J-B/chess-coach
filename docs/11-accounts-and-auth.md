@@ -147,7 +147,7 @@ Errors use the existing RFC 7807-style `AppError` shape:
 
 ## Migration
 
-`backend/alembic/versions/0003_accounts_and_sessions.py`:
+`backend/alembic/versions/0004_accounts_and_sessions.py`:
 
 - Create `accounts` and `user_sessions`.
 - Create the unique and lookup indexes described above.

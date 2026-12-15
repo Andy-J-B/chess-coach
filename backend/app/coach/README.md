@@ -19,10 +19,10 @@ the database; it never supplies moves, evaluations or tactics.
    and unknown `drill_tag` values.
 5. `templates.py` produces deterministic fallback text with the same facts.
 6. `service.py` caches by `sha256(facts + prompt_version + provider:model)`,
-   retries an invalid LLM answer once, persists the result (including raw text
-   for audit), and enforces a per-user hourly call limit. Template results are
-   cached under the model name `template`, so adding an API key later does not
-   return stale fallback text.
+   retries an invalid LLM answer once, persists the result with `provider` and
+   `model` (plus raw text for audit), and enforces a per-user hourly call limit.
+   Template results are cached under the model name `template`, so adding an API
+   key later does not return stale fallback text.
 
 ## Facts
 

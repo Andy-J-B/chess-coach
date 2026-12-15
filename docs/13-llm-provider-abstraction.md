@@ -5,9 +5,9 @@
 config, coach cache key and provider metadata
 
 **Status:** partially implemented. OpenRouter (OpenAI-compatible) and Anthropic
-adapters live in `app/coach/client.py`. A `providers/` package, Gemini/OpenAI
-adapters, the `LLM_PROVIDER` switch and a `coach_explanations.provider` column
-remain planned.
+adapters live in `app/coach/client.py`, and `coach_explanations.provider` is
+persisted. A `providers/` package, Gemini/OpenAI adapters and the
+`LLM_PROVIDER` switch remain planned.
 
 ## Goal
 
@@ -32,8 +32,8 @@ hard rule stays the same:
 - `app/coach/service.py` calls `default_client()`, builds facts/prompts, parses
   JSON, validates it, retries once on invalid output, then falls back.
 - The cache key is `sha256(facts + PROMPT_VERSION + provider:model)`, so the same
-  model name on two providers cannot collide. `coach_explanations.model` stores
-  the model name; a dedicated `provider` column is still planned.
+  model name on two providers cannot collide. `coach_explanations.provider`
+  stores the audit trail alongside `model`.
 - OpenRouter requests JSON mode with
   `response_format={"type": "json_object"}`. Anthropic keeps the prompt-only JSON
   contract.
@@ -107,10 +107,12 @@ missing, `get_llm_client` raises `LLMUnavailable` and the coach falls back.
 
 ### Cache and audit
 
-- Define `provider_identity = f"{provider}:{model}"`.
+- `provider_identity = f"{provider}:{model}"`.
 - `cache_key = sha256(canonical_facts + PROMPT_VERSION + provider_identity)`.
-- Add `coach_explanations.provider` (migration `0005_coach_provider.py`) and
-  backfill existing rows with `anthropic` (or `legacy` when unknown).
+- `coach_explanations.provider` is implemented (migration
+  `0003_coach_provider.py`). Existing rows were backfilled with `template` for
+  template rows, `anthropic` for the old Anthropic client and `legacy` when the
+  model looks like a newer provider slug.
 - Template rows keep `model="template"` and `provider="template"`; adding a key
   later must not reuse fallback text.
 - Optionally expose `provider`/`model` on `CoachExplanation` for diagnostics;

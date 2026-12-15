@@ -7,7 +7,15 @@ import pytest
 from app.coach.service import _CALLS, TEMPLATE_MODEL, RateLimiter, explain_move, explain_profile
 from app.core.config import settings
 from app.core.errors import ValidationFailed
-from app.db.models import Game, Move, MoveTag, SkillScore, WeaknessProfile
+from app.db.models import (
+    CoachExplanationRow,
+    Game,
+    Move,
+    MoveTag,
+    SkillScore,
+    WeaknessProfile,
+)
+from sqlalchemy import select
 
 START = chess.Board().fen()
 VALID_MOVE = {
@@ -171,6 +179,10 @@ def test_valid_llm_output_is_used_and_cached(db, user):
     assert first.cached is False
     assert first.headline == "e4 was a blunder"
     assert client.calls == 1
+    row = db.scalar(select(CoachExplanationRow))
+    assert row is not None
+    assert row.provider == "fake"
+    assert row.model == "fake-model"
 
     second = explain_move(db, move, client=client)
     assert second.cached is True
@@ -261,11 +273,10 @@ def test_template_fallback_is_cached_under_template_model(db, user, monkeypatch)
     move = _move(db, game)
 
     explain_move(db, move)
-    from app.db.models import CoachExplanationRow
-    from sqlalchemy import select
 
     row = db.scalar(select(CoachExplanationRow))
     assert row is not None
+    assert row.provider == "template"
     assert row.model == TEMPLATE_MODEL
 
 
