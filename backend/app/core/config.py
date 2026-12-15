@@ -84,8 +84,15 @@ class Settings(BaseSettings):
     chesscom_timeout_s: float = 20.0
     chesscom_max_retries: int = 4
 
+    openrouter_api_key: str | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_site_url: str | None = None
+    openrouter_app_name: str = "chess-helper"
+
+    # Backwards-compatible Anthropic settings. OpenRouter is preferred when both
+    # keys are present; see app/coach/client.py.
     anthropic_api_key: str | None = None
-    coach_model: str = "claude-3-5-sonnet-latest"
+    coach_model: str = "anthropic/claude-haiku-5.5"
     coach_max_calls_per_hour: int = 30
 
     frontend_origin: str = "http://localhost:5173"
@@ -118,7 +125,7 @@ class Settings(BaseSettings):
 
     @property
     def llm_enabled(self) -> bool:
-        return bool(self.anthropic_api_key)
+        return bool(self.openrouter_api_key or self.anthropic_api_key)
 
 
 @lru_cache(maxsize=1)
