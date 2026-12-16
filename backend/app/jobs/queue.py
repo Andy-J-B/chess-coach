@@ -89,7 +89,13 @@ def update_progress(session: Session, job_id: int, stage: str, progress: float) 
     session.flush()
 
 
-def complete(session: Session, job_id: int, warnings: list[str] | None = None) -> None:
+def complete(
+    session: Session,
+    job_id: int,
+    warnings: list[str] | None = None,
+    *,
+    timings: dict[str, Any] | None = None,
+) -> None:
     job = session.get(Job, job_id)
     if job is None:
         return
@@ -99,10 +105,18 @@ def complete(session: Session, job_id: int, warnings: list[str] | None = None) -
     job.finished_at = datetime.now(UTC)
     job.locked_by = None
     job.error = json.dumps(warnings) if warnings else None
+    if timings is not None:
+        job.timings = timings
     session.flush()
 
 
-def fail(session: Session, job_id: int, error: str) -> None:
+def fail(
+    session: Session,
+    job_id: int,
+    error: str,
+    *,
+    timings: dict[str, Any] | None = None,
+) -> None:
     job = session.get(Job, job_id)
     if job is None:
         return
@@ -110,6 +124,8 @@ def fail(session: Session, job_id: int, error: str) -> None:
     job.error = error[:4000]
     job.finished_at = datetime.now(UTC)
     job.locked_by = None
+    if timings is not None:
+        job.timings = timings
     session.flush()
 
 

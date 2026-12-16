@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 from app.analysis.engine_pool import EngineLike
 from app.core.chess_utils import fen_key
 from app.core.config import AnalysisConfig, settings
+from app.core.timing import incr, timed
 from app.core.types import EngineLine, EvalScore
 from app.db.models import PositionEval
 
@@ -28,12 +29,14 @@ class EvalCache:
         multipv: int = 2,
         engine_version: str | None = None,
         config: AnalysisConfig | None = None,
+        label: str = "analysis",
     ) -> None:
         self.session = session
         self.engine = engine
         self.config = config or settings.analysis
         self.depth = depth or self.config.depth
         self.multipv = multipv
+        self.label = label
         self.engine_version: str = str(engine_version or getattr(engine, "version", "unknown"))
         self.hits = 0
         self.misses = 0
@@ -49,11 +52,15 @@ class EvalCache:
         if not unique:
             return {}
 
-        result = self._load_cached(list(unique), depth)
+        incr(f"{self.label}.positions", len(unique))
+        with timed(f"{self.label}.cache_load"):
+            result = self._load_cached(list(unique), depth)
         self.hits += len(result)
+        incr(f"{self.label}.cache_hits", len(result))
 
         misses = {key: fen for key, fen in unique.items() if key not in result}
         self.misses += len(misses)
+        incr(f"{self.label}.cache_misses", len(misses))
         if not misses:
             return result
 
@@ -64,16 +71,19 @@ class EvalCache:
                 result[key] = _terminal_lines(board)
             else:
                 to_compute.append((key, fen))
+        incr(f"{self.label}.terminal_positions", len(misses) - len(to_compute))
 
         if to_compute:
             self.engine_calls += len(to_compute)
+            incr(f"{self.label}.engine_positions", len(to_compute))
             requests = [(fen, depth, self.multipv) for _, fen in to_compute]
-            if hasattr(self.engine, "analyse_many"):
-                batches = self.engine.analyse_many(requests)  # type: ignore[attr-defined]
-            else:
-                batches = [
-                    self.engine.analyse(fen, depth, self.multipv) for fen, depth, _ in requests
-                ]
+            with timed(f"{self.label}.engine"):
+                if hasattr(self.engine, "analyse_many"):
+                    batches = self.engine.analyse_many(requests)  # type: ignore[attr-defined]
+                else:
+                    batches = [
+                        self.engine.analyse(fen, depth, self.multipv) for fen, depth, _ in requests
+                    ]
             for (key, _fen), lines in zip(to_compute, batches, strict=True):
                 result[key] = lines or [EngineLine(rank=1, score=EvalScore(cp=0), pv_uci=[])]
 
@@ -82,13 +92,15 @@ class EvalCache:
             for key, lines in result.items()
             if key in misses
         ]
+        incr(f"{self.label}.cache_stored", len(new_rows))
         if new_rows:
-            stmt = insert(PositionEval).values(new_rows)
-            stmt = stmt.on_conflict_do_nothing(
-                index_elements=["fen_key", "engine_version", "depth", "multipv"]
-            )
-            self.session.execute(stmt)
-            self.session.flush()
+            with timed(f"{self.label}.cache_store"):
+                stmt = insert(PositionEval).values(new_rows)
+                stmt = stmt.on_conflict_do_nothing(
+                    index_elements=["fen_key", "engine_version", "depth", "multipv"]
+                )
+                self.session.execute(stmt)
+                self.session.flush()
         return result
 
     def _load_cached(self, keys: list[str], depth: int) -> dict[str, list[EngineLine]]:

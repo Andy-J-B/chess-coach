@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 
 from app.core.chess_utils import board_from_fen
 from app.core.config import settings
+from app.core.timing import incr
 from app.core.winprob import mate_to_cp
 from app.db.models import Game, GameStats, Move, MoveTag
 from app.ingestion.pgn_parser import base_time_ms
@@ -178,6 +179,7 @@ def tag_game(session: Session, game_id: int) -> None:
 
     for (move_id, tag, role), value in tags.items():
         session.add(MoveTag(move_id=move_id, tag=tag, role=role, details=value.details))
+    incr("tagging.tags", len(tags))
     game.ingest_status = "tagged"
     session.flush()
 

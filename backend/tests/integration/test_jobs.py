@@ -7,6 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from app.core.timing import Timings
 from app.db.models import Job, User
 from app.ingestion.service import IngestResult
 from app.jobs import pipeline
@@ -117,7 +118,8 @@ def test_sync_pipeline_with_stubbed_stages(db, user, monkeypatch) -> None:
     monkeypatch.setattr(pipeline, "_stage_tagging", fake_tagging)
     monkeypatch.setattr(pipeline, "_run_optional", fake_optional)
 
-    warnings = pipeline.run_job(db, job)
+    timings = Timings()
+    warnings = pipeline.run_job(db, job, timings=timings)
     assert warnings == []
     assert stages == [
         "ingest",
@@ -128,6 +130,14 @@ def test_sync_pipeline_with_stubbed_stages(db, user, monkeypatch) -> None:
     assert job.user_id == user.id
     assert job.progress == pytest.approx(0.99)
     assert job.stage == "scenarios"
+
+    recorded = timings.as_dict()
+    assert "stage.ingest" in recorded["durations_s"]
+    assert "stage.analysis" in recorded["durations_s"]
+    assert "stage.tagging" in recorded["durations_s"]
+    assert "stage.scoring" in recorded["durations_s"]
+    assert "stage.scenarios" in recorded["durations_s"]
+    assert "job.total" in recorded["durations_s"]
 
     complete(db, job.id)
     assert job.status == "done"
@@ -154,10 +164,20 @@ def test_fail_records_error(db, user) -> None:
     job = Job(kind="reanalyze_game", payload={"game_id": 1}, user_id=user.id)
     db.add(job)
     db.flush()
-    fail(db, job.id, "boom")
+    fail(db, job.id, "boom", timings={"durations_s": {"work": 1.0}})
     assert job.status == "failed"
     assert job.error == "boom"
     assert job.finished_at is not None
+    assert job.timings == {"durations_s": {"work": 1.0}}
+
+
+def test_complete_records_timings(db, user) -> None:
+    job = Job(kind="sync_user", payload={}, user_id=user.id)
+    db.add(job)
+    db.flush()
+    complete(db, job.id, timings={"durations_s": {"work": 2.0}})
+    assert job.status == "done"
+    assert job.timings == {"durations_s": {"work": 2.0}}
 
 
 def test_enqueue_single_flight(engine) -> None:
@@ -242,6 +262,10 @@ def test_worker_processes_sync_job_to_done(engine, monkeypatch) -> None:
             assert job.stage == "done"
             assert job.attempts == 1
             assert job.locked_by is None
+            assert job.timings is not None
+            assert "stage.ingest" in job.timings["durations_s"]
+            assert "stage.scenarios" in job.timings["durations_s"]
+            assert job.timings["meta"]["kind"] == "sync_user"
         fractions = [fraction for _stage, fraction in progress]
         assert fractions == sorted(fractions)
         assert progress[-1] == ("scenarios", 0.99)

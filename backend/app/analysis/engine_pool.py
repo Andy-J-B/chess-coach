@@ -21,6 +21,7 @@ import chess.engine
 
 from app.core.config import AnalysisConfig, settings
 from app.core.errors import EngineUnavailable
+from app.core.timing import incr, timed
 from app.core.types import EngineLine, EvalScore
 from app.core.winprob import mate_to_cp
 
@@ -165,7 +166,10 @@ class EnginePool:
             for fen, depth, multipv in requests
         ]
         self.analysis_calls += len(tasks)
-        return list(executor.map(_worker_analyse, tasks))
+        incr("engine.batches")
+        incr("engine.positions", len(tasks))
+        with timed("engine.batch"):
+            return list(executor.map(_worker_analyse, tasks))
 
     def close(self) -> None:
         if self._executor is not None:

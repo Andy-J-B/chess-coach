@@ -1,6 +1,7 @@
 import chess
 import pytest
 from app.analysis.eval_cache import EvalCache
+from app.core.timing import Timings, collect
 from app.core.types import EngineLine, EvalScore
 
 
@@ -69,3 +70,20 @@ def test_deeper_cache_can_satisfy_shallower(db):
     )
     deeper.get_or_compute([chess.STARTING_FEN])
     assert len(engine.calls) == 1
+
+
+@pytest.mark.integration
+def test_cache_records_engine_and_db_timings(db):
+    engine = FakeEngine()
+    cache = EvalCache(db, engine, depth=12, engine_version=engine.version, label="analysis")
+    timings = Timings()
+    with collect(timings):
+        cache.get_or_compute([chess.STARTING_FEN])
+
+    recorded = timings.as_dict()
+    assert recorded["counts"]["analysis.cache_misses"] == 1
+    assert recorded["counts"]["analysis.engine_positions"] == 1
+    assert recorded["counts"]["analysis.cache_stored"] == 1
+    assert "analysis.cache_load" in recorded["durations_s"]
+    assert "analysis.engine" in recorded["durations_s"]
+    assert "analysis.cache_store" in recorded["durations_s"]
