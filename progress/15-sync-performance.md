@@ -48,3 +48,27 @@ now capped per sync:
 - The progress fraction still runs 15–70% for the games it does analyse, so a
   capped job reports "done" with a non-empty backlog — check the counters, not
   just the status.
+
+## 3. Scenario validation cost — measured, no change needed yet
+
+Real job 12 (`generate_scenarios`, count 8, pool 4):
+
+- Total 21.2s: `scenario.validate` 20.5s, of which `scenario.engine` 20.4s.
+- 18 validations produced 8 engine positions (10 cache hits), i.e. **~2.5 s per
+  depth-18 / MultiPV-3 position** — about 3x an analysis position.
+- 211 candidate drafts collapsed to 18 validations; 10 were rejected, 8 created.
+- Everything else (profile load, candidate ranking, draft building, persistence)
+  is milliseconds.
+
+So drill validation is engine-bound but small: a typical count=20 run is roughly
+45 validations / 20–30 engine positions, ~50–75 s against a ~35–70 min analysis
+stage — **1–2% of a sync**. Reusing analysis evals is not possible as-is because
+validation runs two plies deeper with MultiPV 3, so the cache keys differ by
+design.
+
+Decision: leave it lazy-free and synchronous. Revisit only if the drill count
+grows a lot, validation depth increases, or syncs become analysis-cheap. The
+next available win, if it ever matters, is to collect all draft FENs first and
+run one `EvalCache.get_or_compute` batch (currently each validation computes its
+own 1–2 positions, so a pool of 4 is mostly idle in this stage), then validate
+from cache.

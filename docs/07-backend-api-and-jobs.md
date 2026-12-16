@@ -34,7 +34,9 @@ Every worker run records structured timings in `jobs.timings` and logs one
 - `stage.*` timers are the pipeline stages and include their progress commits.
 - `analysis.cache_load`, `analysis.engine`, `analysis.cache_store` split a game
   between Postgres and Stockfish; `scenario.*` gives the same split for drill
-  validation at the deeper validation depth.
+  validation at the deeper validation depth (measured ~2.5 s per position at
+  depth 18 / MultiPV 3, so ~50–75 s for a count=20 run — a small share next to
+  analysis).
 - `timed()`/`incr()` are no-ops outside a collector, so library code and unit
   tests need no setup. Wrap a call in `app.core.timing.collect()` to capture it.
 - Inspect recorded jobs with `make timings` or
