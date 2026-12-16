@@ -42,6 +42,10 @@ Every worker run records structured timings in `jobs.timings` and logs one
 - Inspect recorded jobs with `make timings` or
   `python -m scripts.job_timings --job <id>`; `--json` emits the raw payload.
   Durations are inclusive, so nested timers overlap by design.
+- `jobs.timings` is pruned separately from job history: `make prune-timings
+  ARGS="--days 30"` clears the payload on finished jobs older than the cutoff
+  (`--dry-run` first if unsure). Schedule it weekly; job status/error/timings
+  otherwise stay for debugging.
 - Useful SQL:
   ```sql
   SELECT id, kind, status,

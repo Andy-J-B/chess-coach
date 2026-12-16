@@ -235,6 +235,8 @@ infrastructure failure fails the job.
 - `make bench-engine` measures depth/MultiPV cost and engine-pool scaling. Keep
   `ENGINE_THREADS=1` per engine and raise `ENGINE_POOL_SIZE` for throughput;
   multi-threaded Stockfish search is non-deterministic.
+- `make prune-timings ARGS="--days 30"` clears old timing payloads without
+  deleting job history; schedule it if `jobs.timings` grows.
 - `app/api/fallbacks.py` exists so the API still works if an optional module is
   missing. Keep fallback paths working when refactoring.
 - `backend/tests/fixtures/openapi.json` is a committed snapshot. After changing

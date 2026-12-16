@@ -92,3 +92,19 @@ than the timeout could still be seen as stale. Current worst cases are ingest
 (bounded by `max_games` and HTTP timeouts) and scenario validation (~1 min), both
 well under 300 s. If a future stage can run longer without reporting, add a
 periodic heartbeat rather than raising the timeout.
+
+## 5. Timings retention
+
+`jobs.timings` grows with every run. `scripts/prune_job_timings.py` clears the
+payload on finished jobs older than `--days` (default 30) while keeping the job
+row, status and error for history:
+
+```bash
+make prune-timings ARGS="--days 30 --dry-run"
+make prune-timings ARGS="--days 30"
+```
+
+It reports how many jobs and roughly how many MB would be freed; only
+`done`/`failed` jobs with a `finished_at` are touched, so a running job is never
+pruned mid-flight. Schedule it weekly (cron or launchd) if the table matters;
+nothing runs it automatically.
