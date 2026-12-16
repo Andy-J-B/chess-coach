@@ -99,7 +99,7 @@ Sources:
 - `best_pv_uci` from the move or the scenario's `solution_pv_uci`.
 
 Store the facts on the scenario at generation time (`scenarios.facts JSONB`,
-migration `0006_scenario_facts.py`) so feedback does not drift. Recompute and
+migration `0007_scenario_facts.py`) so feedback does not drift. Recompute and
 update them when `reanalyze_game` changes the source move. Facts never contain
 prose; SAN conversion happens in the builder.
 

@@ -19,6 +19,37 @@ Expose the REST API consumed by the frontend (plan 08) and run the sync pipeline
 - Also job kinds: `reanalyze_game` (payload `game_id`, `depth`), `generate_scenarios`.
 - Single-flight: a second `sync_user` for the same user while one is queued/running returns the existing job id.
 
+### Timing and profiling
+Every worker run records structured timings in `jobs.timings` and logs one
+`job_timing {...}` JSON line. The shape is:
+
+```json
+{
+  "durations_s": {"job.total": 3921.2, "stage.analysis": 3774.8, "analysis.engine": 3610.1},
+  "counts": {"analysis.games": 200, "analysis.moves": 15132, "engine.positions": 2400},
+  "meta": {"kind": "sync_user", "engine.depth": 16, "engine.pool_size": 2}
+}
+```
+
+- `stage.*` timers are the pipeline stages and include their progress commits.
+- `analysis.cache_load`, `analysis.engine`, `analysis.cache_store` split a game
+  between Postgres and Stockfish; `scenario.*` gives the same split for drill
+  validation at the deeper validation depth.
+- `timed()`/`incr()` are no-ops outside a collector, so library code and unit
+  tests need no setup. Wrap a call in `app.core.timing.collect()` to capture it.
+- Inspect recorded jobs with `make timings` or
+  `python -m scripts.job_timings --job <id>`; `--json` emits the raw payload.
+  Durations are inclusive, so nested timers overlap by design.
+- Useful SQL:
+  ```sql
+  SELECT id, kind, status,
+         (timings->'durations_s'->>'stage.analysis')::float AS analysis_s
+  FROM jobs
+  WHERE timings IS NOT NULL
+  ORDER BY id DESC
+  LIMIT 10;
+  ```
+
 ## Part B — API (`api/`)
 FastAPI app `app.api.main:app`; routers per resource; OpenAPI served at `/openapi.json` (frontend generates TS types from it). CORS allow `FRONTEND_ORIGIN`. All responses pydantic models in `api/schemas.py`. Prefix `/api`.
 

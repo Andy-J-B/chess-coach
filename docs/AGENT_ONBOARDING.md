@@ -33,7 +33,7 @@ backend/                  Python 3.12, FastAPI, SQLAlchemy 2, Stockfish
   app/auth/               accounts, sessions, password hashing (planned, plan 11)
   app/jobs/               DB-backed job queue, worker, sync pipeline
   app/api/                FastAPI routers, schemas, fallbacks
-  alembic/                migrations (0001–0003 now; 0004–0006 planned)
+  alembic/                migrations (0001–0004 now; 0005–0007 planned)
   scripts/                seed_demo, build_scoring_baselines, update_openapi_snapshot
   tests/                  unit + integration + engine tests, fixtures
 frontend/                 React 18 + Vite + TypeScript
@@ -224,6 +224,10 @@ infrastructure failure fails the job.
 - Errors are RFC 7807-style JSON via `AppError` subclasses.
 - The job queue uses `FOR UPDATE SKIP LOCKED`; `sync_user` is single-flight per
   user.
+- Every worker run persists `jobs.timings` and logs a `job_timing {...}` line.
+  Use `make timings ARGS="--job <id>"` before optimising a slow sync; `stage.*`
+  covers the pipeline, `analysis.engine` vs `analysis.cache_*` separates
+  Stockfish from Postgres, and `scenario.*` covers drill validation.
 - `app/api/fallbacks.py` exists so the API still works if an optional module is
   missing. Keep fallback paths working when refactoring.
 - `backend/tests/fixtures/openapi.json` is a committed snapshot. After changing
