@@ -52,7 +52,7 @@ class EvalCache:
         if not unique:
             return {}
 
-        incr(f"{self.label}.positions", len(unique))
+        incr(f"{self.label}.cache_positions", len(unique))
         with timed(f"{self.label}.cache_load"):
             result = self._load_cached(list(unique), depth)
         self.hits += len(result)

@@ -32,6 +32,17 @@ Expected effect on a 200-game backfill: roughly 2x faster analysis wall time
 `make bench-engine` re-runs the measurement (latency, throughput and kNPS) on
 any machine.
 
+Live check through the instrumented worker (two re-analysed games, pool 4):
+
+| job | plies | engine positions | analysis.engine | per position (wall) |
+| --- | ----- | ---------------- | --------------- | ------------------- |
+| 13  | 79    | 78               | 16.3s           | 0.209s |
+| 14  | 86    | 83               | 25.2s           | 0.303s |
+
+Job 10 (pool 2) averaged ~0.51 s per position, so this is the expected ~2x.
+Almost all of `analysis.game` is `analysis.engine`; DB load/store and move
+application are tens of milliseconds.
+
 ## 2. Bounded analysis backlog
 
 Failed jobs 8/9 left ~200 ingested games behind. `max_games` only caps *ingest*,

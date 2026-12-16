@@ -81,6 +81,7 @@ def test_cache_records_engine_and_db_timings(db):
         cache.get_or_compute([chess.STARTING_FEN])
 
     recorded = timings.as_dict()
+    assert recorded["counts"]["analysis.cache_positions"] == 1
     assert recorded["counts"]["analysis.cache_misses"] == 1
     assert recorded["counts"]["analysis.engine_positions"] == 1
     assert recorded["counts"]["analysis.cache_stored"] == 1
