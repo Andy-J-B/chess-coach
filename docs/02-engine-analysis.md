@@ -14,7 +14,7 @@ For every ingested game, evaluate every position with Stockfish, cache results b
 - `core/winprob.py`: `win_pct(cp)`, `win_pct_from_score(score, pov)`, `move_accuracy(win_before, win_after)`, `to_mover_pov(score, color)`, `mate_to_cp(mate)` exactly as defined in 00 §4. Unit-test against known values: cp=0 → 50.0; cp=+100 ≈ 59.1; symmetric around 50.
 
 ### 2.2 Engine pool (`engine_pool.py`)
-- Wrap `chess.engine.SimpleEngine` (sync) in a process-safe pool of `ENGINE_POOL_SIZE` workers (use `concurrent.futures.ProcessPoolExecutor` or threads each holding one engine; engines are not thread-safe so one per worker).
+- Wrap `chess.engine.SimpleEngine` (sync) in a process-safe pool of `ENGINE_POOL_SIZE` workers (use `concurrent.futures.ProcessPoolExecutor` or threads each holding one engine; engines are not thread-safe so one per worker). Keep `Threads=1` per engine: multi-threaded search is non-deterministic. Throughput comes from running several single-threaded engines in parallel; `make bench-engine` measures the scaling on the current machine.
 - Options: `Threads`, `Hash`, `MultiPV`. Record `engine_version` from `engine.id["name"]`.
 - `analyse(fen, depth, multipv) -> list[EngineLine]` (White POV scores via `PovScore.white()`).
 - Timeouts + auto-restart of crashed engines; clean shutdown on worker exit.

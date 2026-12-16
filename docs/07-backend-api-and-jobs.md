@@ -27,7 +27,7 @@ Every worker run records structured timings in `jobs.timings` and logs one
 {
   "durations_s": {"job.total": 3921.2, "stage.analysis": 3774.8, "analysis.engine": 3610.1},
   "counts": {"analysis.games": 200, "analysis.moves": 15132, "engine.positions": 2400},
-  "meta": {"kind": "sync_user", "engine.depth": 16, "engine.pool_size": 2}
+  "meta": {"kind": "sync_user", "engine.depth": 16, "engine.pool_size": 4}
 }
 ```
 

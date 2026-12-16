@@ -228,6 +228,9 @@ infrastructure failure fails the job.
   Use `make timings ARGS="--job <id>"` before optimising a slow sync; `stage.*`
   covers the pipeline, `analysis.engine` vs `analysis.cache_*` separates
   Stockfish from Postgres, and `scenario.*` covers drill validation.
+- `make bench-engine` measures depth/MultiPV cost and engine-pool scaling. Keep
+  `ENGINE_THREADS=1` per engine and raise `ENGINE_POOL_SIZE` for throughput;
+  multi-threaded Stockfish search is non-deterministic.
 - `app/api/fallbacks.py` exists so the API still works if an optional module is
   missing. Keep fallback paths working when refactoring.
 - `backend/tests/fixtures/openapi.json` is a committed snapshot. After changing
