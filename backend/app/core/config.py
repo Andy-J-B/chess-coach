@@ -117,6 +117,9 @@ class Settings(BaseSettings):
     job_stale_timeout_s: int = 300
     job_max_attempts: int = 3
     sync_rate_limit_per_hour: int = 5
+    # Cap analysis per sync so a failed run cannot leave an unbounded backlog.
+    # Newest games are analysed first; the rest drain on later syncs. 0 = no cap.
+    sync_max_analysis_games: int = 100
 
     @property
     def analysis(self) -> AnalysisConfig:

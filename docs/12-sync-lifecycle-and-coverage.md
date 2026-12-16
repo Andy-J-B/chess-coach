@@ -129,7 +129,9 @@ sync with zero new games. Do not mark the job failed.
    month `complete` only when it was fully scanned for the selection.
 6. Persist `users.last_synced_at` and the sync result on success.
 7. Run the pipeline only for new/unanalysed rows:
-   - analysis: `ingest_status='ingested'` (existing behavior);
+   - analysis: `ingest_status='ingested'` (existing behavior), capped at
+     `SYNC_MAX_ANALYSIS_GAMES` per sync and newest-first so a failed run cannot
+     create an unbounded backlog; the remainder drains on later syncs;
    - tagging: `ingest_status='analyzed'`;
    - scoring/weakness/drills: idempotent recompute for affected scopes.
 

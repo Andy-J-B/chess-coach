@@ -13,12 +13,13 @@ import logging
 from collections.abc import Callable
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.analysis.move_analyzer import run as analyse_games
+from app.core.config import settings
 from app.core.errors import AppError
-from app.core.timing import Timings, collect, incr, timed
+from app.core.timing import Timings, collect, incr, set_meta, timed
 from app.db.models import Game, Job
 from app.db.repositories import get_user
 from app.ingestion.service import IngestResult, ingest_recent
@@ -85,8 +86,23 @@ def _sync_user(session: Session, job: Job, warnings: list[str]) -> None:
         _progress(session, job_id, "ingest", SYNC_PROGRESS["ingest"])
 
     with timed("stage.analysis"):
-        candidates = _games_with_status(session, user.id, "ingested")
+        limit = _analysis_limit(payload)
+        candidates, backlog = _analysis_candidates(session, user.id, limit)
+        incr("analysis.backlog", backlog)
         incr("analysis.candidates", len(candidates))
+        set_meta("analysis.backlog", backlog)
+        set_meta("analysis.limit", limit if limit > 0 else "unlimited")
+        if backlog > len(candidates):
+            deferred = backlog - len(candidates)
+            incr("analysis.deferred", deferred)
+            logger.info(
+                "Analysis capped at %s of %s ingested games for user %s; "
+                "%s deferred to a later sync",
+                len(candidates),
+                backlog,
+                user.id,
+                deferred,
+            )
         if candidates:
             _stage_analysis(session, user.id, candidates, payload.get("depth"), job_id)
         _progress(session, job_id, "analysis", SYNC_PROGRESS["analysis"])
@@ -249,6 +265,34 @@ def _games_with_status(session: Session, user_id: int, *statuses: str) -> list[i
             .order_by(Game.end_time, Game.id)
         )
     )
+
+
+def _analysis_limit(payload: dict[str, Any]) -> int:
+    """Per-job analysis cap; payload overrides SYNC_MAX_ANALYSIS_GAMES."""
+
+    value = payload.get("max_analysis_games")
+    if value is None:
+        return settings.sync_max_analysis_games
+    try:
+        return int(value)
+    except (TypeError, ValueError):
+        return settings.sync_max_analysis_games
+
+
+def _analysis_candidates(session: Session, user_id: int, limit: int) -> tuple[list[int], int]:
+    """Return up to ``limit`` games to analyse and the full ingested backlog.
+
+    Newest-first keeps the dashboard current when the cap is hit; older games
+    then drain over later syncs instead of one job running for hours. ``limit``
+    of zero or less means no cap.
+    """
+
+    condition = (Game.user_id == user_id, Game.ingest_status == "ingested")
+    backlog = session.scalar(select(func.count()).select_from(Game).where(*condition)) or 0
+    stmt = select(Game.id).where(*condition).order_by(Game.end_time.desc(), Game.id.desc())
+    if limit > 0:
+        stmt = stmt.limit(limit)
+    return list(session.scalars(stmt)), int(backlog)
 
 
 def _run_optional(

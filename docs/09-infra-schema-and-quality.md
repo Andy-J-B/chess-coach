@@ -13,7 +13,7 @@
 
 ### 9.2 Config (`core/config.py`)
 `pydantic-settings` `Settings` with env vars:
-`DATABASE_URL, STOCKFISH_PATH, ENGINE_DEPTH=16, ENGINE_THREADS=1, ENGINE_HASH_MB=128, ENGINE_POOL_SIZE=min(4, cpu_count/2), CHESSCOM_USER_AGENT, OPENROUTER_API_KEY (optional), OPENROUTER_BASE_URL, OPENROUTER_SITE_URL, OPENROUTER_APP_NAME, COACH_MODEL (OpenRouter slug), COACH_MAX_CALLS_PER_HOUR=30, FRONTEND_ORIGIN, LOG_LEVEL`. `ANTHROPIC_API_KEY` remains a compatibility fallback.
+`DATABASE_URL, STOCKFISH_PATH, ENGINE_DEPTH=16, ENGINE_THREADS=1, ENGINE_HASH_MB=128, ENGINE_POOL_SIZE=min(4, cpu_count/2), SYNC_MAX_ANALYSIS_GAMES=100, CHESSCOM_USER_AGENT, OPENROUTER_API_KEY (optional), OPENROUTER_BASE_URL, OPENROUTER_SITE_URL, OPENROUTER_APP_NAME, COACH_MODEL (OpenRouter slug), COACH_MAX_CALLS_PER_HOUR=30, FRONTEND_ORIGIN, LOG_LEVEL`. `ANTHROPIC_API_KEY` remains a compatibility fallback.
 Plus tunable analysis constants (classification thresholds, phase thresholds, time-trouble thresholds) grouped in nested `AnalysisConfig`. `.env.example` committed.
 
 ### 9.3 Database (`db/`)

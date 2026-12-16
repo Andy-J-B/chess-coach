@@ -11,7 +11,7 @@ Expose the REST API consumed by the frontend (plan 08) and run the sync pipeline
 - `worker.py`: `python -m app.jobs.worker` loop; poll interval 1 s; graceful SIGTERM; recover stale `running` jobs (heartbeat/`started_at` timeout → requeue up to 3 attempts).
 - `pipeline.py`: job kind `sync_user` payload `{username, max_games, months, time_classes}`:
   1. `ingestion.service.ingest_recent` → new game ids (stage "ingest", progress 0–15%)
-  2. `analysis.run(session, user_id, game_ids)` (15–70%, per-game progress)
+  2. `analysis.run(session, user_id, game_ids)` (15–70%, per-game progress). At most `SYNC_MAX_ANALYSIS_GAMES` (default 100, `0` = unlimited) games are analysed per sync, newest first; `analysis.backlog`/`analysis.deferred` in `jobs.timings` show what remains.
   3. `tagging.tagger.tag_game` per game + `tagging.weakness.run` (70–80%)
   4. `scoring.service.run` (80–90%)
   5. `scenarios.generator.generate(count=20)` (90–100%)

@@ -31,3 +31,20 @@ Expected effect on a 200-game backfill: roughly 2x faster analysis wall time
 
 `make bench-engine` re-runs the measurement (latency, throughput and kNPS) on
 any machine.
+
+## 2. Bounded analysis backlog
+
+Failed jobs 8/9 left ~200 ingested games behind. `max_games` only caps *ingest*,
+so the next sync tried to analyse all of them in one job (72.8 min). Analysis is
+now capped per sync:
+
+- `SYNC_MAX_ANALYSIS_GAMES` (default 100, `0` = unlimited) or a per-job
+  `max_analysis_games` payload override.
+- Candidates are selected **newest first**, so a capped sync still brings the
+  dashboard up to date; older games drain over later syncs.
+- `analysis.backlog`, `analysis.candidates` and `analysis.deferred` counters in
+  `jobs.timings` make the remaining work visible; the worker log also says how
+  many games were deferred.
+- The progress fraction still runs 15–70% for the games it does analyse, so a
+  capped job reports "done" with a non-empty backlog — check the counters, not
+  just the status.

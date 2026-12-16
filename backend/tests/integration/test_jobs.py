@@ -144,6 +144,58 @@ def test_sync_pipeline_with_stubbed_stages(db, user, monkeypatch) -> None:
     assert job.progress == 1.0
 
 
+def test_sync_pipeline_caps_analysis_to_newest_games(db, user, monkeypatch) -> None:
+    from app.db.models import Game
+
+    games = []
+    for index, day in enumerate((1, 2, 3), start=1):
+        game = Game(
+            user_id=user.id,
+            chesscom_uuid=f"cap-{index}",
+            pgn="",
+            user_color="white",
+            ingest_status="ingested",
+            end_time=datetime(2026, 1, day, tzinfo=UTC),
+        )
+        db.add(game)
+        games.append(game)
+    db.flush()
+
+    job = Job(
+        kind="sync_user",
+        payload={"username": "testuser", "max_analysis_games": 2},
+        user_id=user.id,
+    )
+    db.add(job)
+    db.flush()
+
+    analysed: list[list[int]] = []
+
+    def fake_analysis(
+        session: Session, user_id: int, game_ids: list[int], depth: int | None, job_id: int
+    ) -> None:
+        analysed.append(list(game_ids))
+
+    monkeypatch.setattr(
+        pipeline,
+        "_stage_ingest",
+        lambda session, payload: IngestResult(games_fetched=0, months_scanned=1),
+    )
+    monkeypatch.setattr(pipeline, "_stage_analysis", fake_analysis)
+    monkeypatch.setattr(pipeline, "_stage_tagging", lambda *args, **kwargs: None)
+    monkeypatch.setattr(pipeline, "_run_optional", lambda *args, **kwargs: None)
+
+    timings = Timings()
+    pipeline.run_job(db, job, timings=timings)
+
+    assert analysed == [[games[2].id, games[1].id]]
+    recorded = timings.as_dict()
+    assert recorded["counts"]["analysis.backlog"] == 3
+    assert recorded["counts"]["analysis.candidates"] == 2
+    assert recorded["counts"]["analysis.deferred"] == 1
+    assert recorded["meta"]["analysis.limit"] == 2
+
+
 def test_sync_pipeline_requires_username(db) -> None:
     job = Job(kind="sync_user", payload={})
     db.add(job)
