@@ -259,7 +259,7 @@ Ingestion target and scoring window are separate concepts. The current
 
 ## Migration
 
-`backend/alembic/versions/0006_sync_state.py`:
+`backend/alembic/versions/0007_sync_state.py`:
 
 - create `user_sync_state`;
 - add per-month counts to `archive_cache` (`games_seen`, `games_stored`,

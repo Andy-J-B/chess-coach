@@ -126,7 +126,7 @@ archive_cache(id, user_id FK, archive_url TEXT, etag TEXT, fetched_at, UNIQUE(us
 
 jobs(id, user_id FK NULL, kind TEXT, payload JSONB, status TEXT /* queued|running|done|failed */,
      progress REAL, stage TEXT NULL, error TEXT NULL, timings JSONB NULL, attempts INT,
-     created_at, started_at, finished_at, locked_by TEXT NULL)
+     created_at, started_at, heartbeat_at NULL, finished_at, locked_by TEXT NULL)
 ```
 
 ### 5.1 Planned schema additions (plans 11–14)

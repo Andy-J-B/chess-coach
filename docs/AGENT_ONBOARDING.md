@@ -33,7 +33,7 @@ backend/                  Python 3.12, FastAPI, SQLAlchemy 2, Stockfish
   app/auth/               accounts, sessions, password hashing (planned, plan 11)
   app/jobs/               DB-backed job queue, worker, sync pipeline
   app/api/                FastAPI routers, schemas, fallbacks
-  alembic/                migrations (0001–0004 now; 0005–0007 planned)
+  alembic/                migrations (0001–0005 now; 0006–0008 planned)
   scripts/                seed_demo, build_scoring_baselines, update_openapi_snapshot
   tests/                  unit + integration + engine tests, fixtures
 frontend/                 React 18 + Vite + TypeScript
@@ -224,6 +224,10 @@ infrastructure failure fails the job.
 - Errors are RFC 7807-style JSON via `AppError` subclasses.
 - The job queue uses `FOR UPDATE SKIP LOCKED`; `sync_user` is single-flight per
   user.
+- Staleness is heartbeat-based: `update_progress` bumps `jobs.heartbeat_at`, and
+  `JOB_STALE_TIMEOUT_S` only requeues jobs that have stopped reporting for that
+  long. Do not start a second worker just to "unstick" a long analysis — it can
+  no longer steal a job that is still heartbeating.
 - Every worker run persists `jobs.timings` and logs a `job_timing {...}` line.
   Use `make timings ARGS="--job <id>"` before optimising a slow sync; `stage.*`
   covers the pipeline, `analysis.engine` vs `analysis.cache_*` separates

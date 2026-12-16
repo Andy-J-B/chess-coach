@@ -7,8 +7,8 @@
 Expose the REST API consumed by the frontend (plan 08) and run the sync pipeline as background jobs with progress reporting.
 
 ## Part A — Job system (`jobs/`)
-- `queue.py`: `enqueue(session, kind, payload, user_id) -> job_id`; `claim_next(session, worker_id)` using `SELECT ... FOR UPDATE SKIP LOCKED`; `update_progress(job_id, stage, progress)`; `complete/fail`.
-- `worker.py`: `python -m app.jobs.worker` loop; poll interval 1 s; graceful SIGTERM; recover stale `running` jobs (heartbeat/`started_at` timeout → requeue up to 3 attempts).
+- `queue.py`: `enqueue(session, kind, payload, user_id) -> job_id`; `claim_next(session, worker_id)` using `SELECT ... FOR UPDATE SKIP LOCKED`; `update_progress(job_id, stage, progress)` (also bumps `heartbeat_at`); `complete/fail`.
+- `worker.py`: `python -m app.jobs.worker` loop; poll interval 1 s; graceful SIGTERM; recover stale `running` jobs (`heartbeat_at` older than `JOB_STALE_TIMEOUT_S`, falling back to `started_at` → requeue up to 3 attempts). A job that keeps calling `update_progress` is never considered stale, so a second worker cannot steal a long analysis.
 - `pipeline.py`: job kind `sync_user` payload `{username, max_games, months, time_classes}`:
   1. `ingestion.service.ingest_recent` → new game ids (stage "ingest", progress 0–15%)
   2. `analysis.run(session, user_id, game_ids)` (15–70%, per-game progress). At most `SYNC_MAX_ANALYSIS_GAMES` (default 100, `0` = unlimited) games are analysed per sync, newest first; `analysis.backlog`/`analysis.deferred` in `jobs.timings` show what remains.

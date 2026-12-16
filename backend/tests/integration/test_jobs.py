@@ -91,6 +91,67 @@ def test_requeue_stale_job_and_exhaust_attempts(engine) -> None:
             session.commit()
 
 
+def test_requeue_stale_uses_the_last_heartbeat(engine) -> None:
+    factory = _factory(engine)
+    kind = "test-heartbeat-noop"
+    old_start = datetime.now(UTC) - timedelta(hours=1)
+    with factory() as session:
+        beating = Job(
+            kind=kind,
+            payload={},
+            status="running",
+            started_at=old_start,
+            heartbeat_at=datetime.now(UTC) - timedelta(seconds=5),
+            attempts=1,
+            locked_by="alive-worker",
+        )
+        silent = Job(
+            kind=kind,
+            payload={},
+            status="running",
+            started_at=old_start,
+            heartbeat_at=datetime.now(UTC) - timedelta(hours=1),
+            attempts=1,
+            locked_by="dead-worker",
+        )
+        session.add_all([beating, silent])
+        session.commit()
+        beating_id, silent_id = beating.id, silent.id
+
+    try:
+        with factory() as session:
+            assert requeue_stale(session, timeout_s=60, max_attempts=3) == 1
+            session.commit()
+        with factory() as session:
+            assert session.get(Job, beating_id).status == "running"
+            assert session.get(Job, silent_id).status == "queued"
+    finally:
+        with factory() as session:
+            session.execute(delete(Job).where(Job.kind == kind))
+            session.commit()
+
+
+def test_update_progress_bumps_the_heartbeat(db, user) -> None:
+    from app.jobs.queue import update_progress
+
+    old = datetime.now(UTC) - timedelta(minutes=10)
+    job = Job(
+        kind="sync_user",
+        payload={},
+        user_id=user.id,
+        status="running",
+        started_at=old,
+        heartbeat_at=old,
+    )
+    db.add(job)
+    db.flush()
+
+    update_progress(db, job.id, "analysis", 0.5)
+    assert job.heartbeat_at is not None
+    assert job.heartbeat_at > old
+    assert job.stage == "analysis"
+
+
 def test_sync_pipeline_with_stubbed_stages(db, user, monkeypatch) -> None:
     assert user.chesscom_username == "testuser"
     job = Job(

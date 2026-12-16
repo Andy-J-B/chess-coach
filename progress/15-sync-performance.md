@@ -72,3 +72,23 @@ next available win, if it ever matters, is to collect all draft FENs first and
 run one `EvalCache.get_or_compute` batch (currently each validation computes its
 own 1–2 positions, so a pool of 4 is mostly idle in this stage), then validate
 from cache.
+
+## 4. Stale-timeout hazard — replaced start-time timeout with a heartbeat
+
+`requeue_stale` used `started_at`, so any job running longer than
+`JOB_STALE_TIMEOUT_S` (300 s) looked dead. Starting a second worker during a
+long sync could requeue and double-run the analysis.
+
+- `jobs.heartbeat_at` (migration 0005) is set on claim and bumped by every
+  `update_progress` call, which the pipeline already makes per game and per
+  stage.
+- `requeue_stale` now compares the last heartbeat (falling back to `started_at`
+  for pre-migration rows), so a progressing job is never stolen.
+- A crashed worker stops heartbeating and is still requeued after the timeout.
+- Migration backfills `heartbeat_at = started_at` for in-flight jobs.
+
+Remaining caveat: a single stage that produces no progress updates for longer
+than the timeout could still be seen as stale. Current worst cases are ingest
+(bounded by `max_games` and HTTP timeouts) and scenario validation (~1 min), both
+well under 300 s. If a future stage can run longer without reporting, add a
+periodic heartbeat rather than raising the timeout.
