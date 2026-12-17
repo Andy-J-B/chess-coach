@@ -10,6 +10,29 @@ import { TagChip } from "@/components/TagChip";
 import { orientationFor, oppositeOrientation } from "@/lib/board";
 import { parseDrillFocus } from "@/lib/drillFocus";
 
+function parseMoveInput(fen: string, raw: string): string | null {
+  const input = raw.trim();
+  if (!input) {
+    return null;
+  }
+  const board = new Chess(fen);
+  const uci = input.toLowerCase();
+  try {
+    if (/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
+      const move = board.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.slice(4, 5) || "q",
+      });
+      return `${move.from}${move.to}${move.promotion ?? ""}`;
+    }
+    const move = board.move(input);
+    return `${move.from}${move.to}${move.promotion ?? ""}`;
+  } catch {
+    return null;
+  }
+}
+
 function applyUci(fen: string, uci: string): string | null {
   try {
     const board = new Chess(fen);
@@ -72,13 +95,11 @@ export function DrillsPage() {
   const [flipped, setFlipped] = useState(false);
   const [moveInput, setMoveInput] = useState("");
   const startedAt = useRef(performance.now());
-  const scenarioId = useRef<number | null>(null);
-  const promptRef = useRef<HTMLHeadingElement | null>(null);
+  const moveInputRef = useRef<HTMLInputElement | null>(null);
   const attempt = useAttempt();
   const hintMutation = useHint();
 
   const scenario = scenarios[index];
-  scenarioId.current = scenario?.id ?? null;
 
   useEffect(() => {
     if (!Number.isFinite(requestedScenario) || requestedScenario <= 0 || !scenarios.length) {
@@ -105,7 +126,7 @@ export function DrillsPage() {
     setFlipped(false);
     setMoveInput("");
     startedAt.current = performance.now();
-    promptRef.current?.focus();
+    moveInputRef.current?.focus();
   }, [scenario]);
 
   if (queue.isPending) {
@@ -233,13 +254,13 @@ export function DrillsPage() {
     }
 
     setUserMoves(nextMoves);
-    const afterUser = applyUci(boardFen, nextMoves[nextMoves.length - 1]);
-    if (afterUser) {
-      setFen(afterUser);
-    }
+    let nextFen = applyUci(boardFen, nextMoves[nextMoves.length - 1]);
     setFeedback({ correct: true, text: result.feedback });
 
     if (result.done) {
+      if (nextFen) {
+        setFen(nextFen);
+      }
       setDone(true);
       setSolution(result.solution_pv ?? null);
       setStats((current) => ({ ...current, solved: current.solved + 1 }));
@@ -247,17 +268,15 @@ export function DrillsPage() {
     }
 
     if (result.next_opponent_move) {
-      const opponentMove = result.next_opponent_move;
-      const id = scenario.id;
-      window.setTimeout(() => {
-        if (scenarioId.current !== id) {
-          return;
-        }
-        const afterOpponent = applyUci(afterUser ?? boardFen, opponentMove);
-        if (afterOpponent) {
-          setFen(afterOpponent);
-        }
-      }, 350);
+      // Apply the reply immediately so the next keyboard/drag move is
+      // validated against the position the user is actually looking at.
+      const afterOpponent = applyUci(nextFen ?? boardFen, result.next_opponent_move);
+      if (afterOpponent) {
+        nextFen = afterOpponent;
+      }
+    }
+    if (nextFen) {
+      setFen(nextFen);
     }
   };
 
@@ -289,8 +308,15 @@ export function DrillsPage() {
 
   const onMoveInput = (event: FormEvent) => {
     event.preventDefault();
-    const uci = moveInput.trim().toLowerCase();
-    if (uci.length < 4) {
+    if (done || attempt.isPending) {
+      return;
+    }
+    if (!moveInput.trim()) {
+      return;
+    }
+    const uci = parseMoveInput(boardFen, moveInput);
+    if (!uci) {
+      setFeedback({ correct: false, text: "That move is not legal in this position." });
       return;
     }
     submitUci(uci);
@@ -362,7 +388,7 @@ export function DrillsPage() {
 
         <aside className="space-y-4">
           <div className="card">
-            <h2 ref={promptRef} tabIndex={-1} className="text-sm font-semibold outline-none">
+            <h2 className="text-sm font-semibold">
               {scenario.scenario_type === "opening_repair"
                 ? "Find the theory move"
                 : "Find the best move"}
@@ -371,18 +397,19 @@ export function DrillsPage() {
               {scenario.scenario_type === "opening_repair"
                 ? "Recall the opening plan and play the move that keeps it on track."
                 : `Goal: ${scenario.goal.replaceAll("_", " ")}.`}{" "}
-              Drag a piece or type a move.
+              Drag a piece or type a move (UCI like e2e4, or SAN like Nf3).
             </p>
 
             <form className="mt-3 flex gap-2" onSubmit={onMoveInput}>
               <label htmlFor="move-input" className="sr-only">
-                Move in UCI notation
+                Move in UCI or SAN notation
               </label>
               <input
+                ref={moveInputRef}
                 id="move-input"
                 value={moveInput}
                 onChange={(event) => setMoveInput(event.target.value)}
-                placeholder="e2e4"
+                placeholder="e2e4 or Nf3"
                 className="w-full rounded-lg border border-white/15 bg-surface px-3 py-2 text-sm"
                 disabled={done}
               />
@@ -473,7 +500,7 @@ export function DrillsPage() {
             <p>
               Solved {stats.solved} · attempts {stats.attempts} · hints {stats.hints}
             </p>
-            <p className="mt-1">Keyboard: type a UCI move and press Enter.</p>
+            <p className="mt-1">Keyboard: type a UCI or SAN move and press Enter.</p>
           </div>
         </aside>
       </div>

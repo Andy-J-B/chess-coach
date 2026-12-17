@@ -11,7 +11,7 @@ describe("Drill player", () => {
 
     expect(await screen.findByText(/Scenario 1 of 8/)).toBeInTheDocument();
 
-    const input = screen.getByLabelText("Move in UCI notation");
+    const input = screen.getByLabelText("Move in UCI or SAN notation");
     await user.type(input, "a2a3");
     await user.click(screen.getByRole("button", { name: "Play" }));
 
@@ -42,6 +42,42 @@ describe("Drill player", () => {
       "href",
       "/u/demo/review?focus=tag%3Afork",
     );
+  });
+
+  it("focuses the move input and submits with Enter", async () => {
+    const user = userEvent.setup();
+    renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
+
+    const input = await screen.findByLabelText("Move in UCI or SAN notation");
+    await waitFor(() => expect(input).toHaveFocus());
+    await user.type(input, "e2e4{Enter}");
+
+    expect(
+      await screen.findByText(/Correct: that is one of the engine's top moves/),
+    ).toBeInTheDocument();
+  });
+
+  it("accepts standard algebraic notation from the keyboard", async () => {
+    const user = userEvent.setup();
+    renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
+
+    const input = await screen.findByLabelText("Move in UCI or SAN notation");
+    await user.type(input, "e4{Enter}");
+
+    expect(
+      await screen.findByText(/Correct: that is one of the engine's top moves/),
+    ).toBeInTheDocument();
+  });
+
+  it("reports illegal keyboard input without submitting it", async () => {
+    const user = userEvent.setup();
+    renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
+
+    const input = await screen.findByLabelText("Move in UCI or SAN notation");
+    await user.type(input, "e5{Enter}");
+
+    expect(await screen.findByText("That move is not legal in this position.")).toBeInTheDocument();
+    expect(screen.queryByText(/Not best/)).not.toBeInTheDocument();
   });
 
   it("opens a requested scenario directly from a review link", async () => {
@@ -91,7 +127,7 @@ describe("Drill player", () => {
     const user = userEvent.setup();
     renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
 
-    const input = await screen.findByLabelText("Move in UCI notation");
+    const input = await screen.findByLabelText("Move in UCI or SAN notation");
     for (const move of ["a2a3", "b2b3", "c2c3"]) {
       await user.type(input, move);
       await user.click(screen.getByRole("button", { name: "Play" }));
