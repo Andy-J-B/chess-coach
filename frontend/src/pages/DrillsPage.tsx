@@ -7,7 +7,7 @@ import { Board } from "@/components/Board";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Loading } from "@/components/Loading";
 import { TagChip } from "@/components/TagChip";
-import { orientationFor } from "@/lib/board";
+import { orientationFor, oppositeOrientation } from "@/lib/board";
 import { parseDrillFocus } from "@/lib/drillFocus";
 
 function applyUci(fen: string, uci: string): string | null {
@@ -69,6 +69,7 @@ export function DrillsPage() {
   const [solution, setSolution] = useState<string[] | null>(null);
   const [stats, setStats] = useState<Stats>(EMPTY_STATS);
   const [finished, setFinished] = useState(false);
+  const [flipped, setFlipped] = useState(false);
   const [moveInput, setMoveInput] = useState("");
   const startedAt = useRef(performance.now());
   const scenarioId = useRef<number | null>(null);
@@ -101,6 +102,7 @@ export function DrillsPage() {
     setHintLevel(0);
     setDone(false);
     setSolution(null);
+    setFlipped(false);
     setMoveInput("");
     startedAt.current = performance.now();
     promptRef.current?.focus();
@@ -206,7 +208,8 @@ export function DrillsPage() {
   const boardFen = fen ?? scenario.fen;
   // Orient to the player's colour in the source game (not necessarily the side
   // to move after an opponent reply or in a curated position).
-  const orientation = orientationFor(scenario.user_color ?? scenario.side_to_move);
+  const baseOrientation = orientationFor(scenario.user_color ?? scenario.side_to_move);
+  const orientation = flipped ? oppositeOrientation(baseOrientation) : baseOrientation;
 
   const advance = () => {
     const elapsed = performance.now() - startedAt.current;
@@ -352,6 +355,7 @@ export function DrillsPage() {
             orientation={orientation}
             interactive={!done && !attempt.isPending}
             onMove={playMove}
+            onFlip={() => setFlipped((value) => !value)}
             label="Drill board"
           />
         </section>

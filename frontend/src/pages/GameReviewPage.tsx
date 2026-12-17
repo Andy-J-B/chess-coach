@@ -10,7 +10,7 @@ import { EvalGraph } from "@/components/EvalGraph";
 import { Loading } from "@/components/Loading";
 import { MoveList } from "@/components/MoveList";
 import { TagChip } from "@/components/TagChip";
-import { orientationFor } from "@/lib/board";
+import { orientationFor, oppositeOrientation } from "@/lib/board";
 
 function uciArrow(uci: string | null | undefined, color: string): [string, string, string] | null {
   if (!uci || uci.length < 4) {
@@ -34,10 +34,12 @@ export function GameReviewPage() {
     text: string;
   } | null>(null);
   const [retryInput, setRetryInput] = useState("");
+  const [flipped, setFlipped] = useState(false);
 
   const moves = game.data?.moves ?? [];
 
   useEffect(() => {
+    setFlipped(false);
     if (!moves.length) {
       return;
     }
@@ -89,7 +91,8 @@ export function GameReviewPage() {
   }, [moves.length]);
 
   const fen = current?.fen_after ?? moves[0]?.fen_before ?? "start";
-  const orientation = orientationFor(game.data?.user_color);
+  const baseOrientation = orientationFor(game.data?.user_color);
+  const orientation = flipped ? oppositeOrientation(baseOrientation) : baseOrientation;
   const arrows = useMemo(() => {
     if (!current || !mistake) {
       return [];
@@ -218,6 +221,7 @@ export function GameReviewPage() {
             }
             interactive={retry && !retryFeedback}
             onMove={retry ? tryMove : undefined}
+            onFlip={() => setFlipped((value) => !value)}
             label={retry ? "Practice board" : `Position after move ${current?.ply ?? 0}`}
           />
           <div className="flex flex-wrap items-center justify-between gap-2">

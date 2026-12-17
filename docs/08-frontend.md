@@ -51,7 +51,8 @@ Note: `chessground` is a valid alternative board library; stay with `react-chess
 - Session summary screen: solved %, time per puzzle, themes missed.
 
 ### Shared components
-`Board` (wraps react-chessboard; props: fen, orientation, arrows, onMove, interactive), `EvalBar`, `EvalGraph`, `MoveList`, `ClassificationBadge`, `TagChip`, `SkillRadar`, `WeaknessCard`, `ProgressStepper`, `ErrorBanner`, `ConfidenceBadge`.
+`Board` (wraps react-chessboard; props: fen, orientation, arrows, onMove, interactive, onFlip), `EvalBar`, `EvalGraph`, `MoveList`, `ClassificationBadge`, `TagChip`, `SkillRadar`, `WeaknessCard`, `ProgressStepper`, `ErrorBanner`, `ConfidenceBadge`.
+Both board pages expose a "Flip board" control (`onFlip`) that toggles the viewing side; the flip resets when a new game or drill loads.
 
 ## UX / quality requirements
 - Responsive (≥ 360 px wide); board scales to container; no horizontal scroll.

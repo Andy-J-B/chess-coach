@@ -1,4 +1,5 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { Board } from "@/components/Board";
@@ -51,5 +52,22 @@ describe("Board orientation", () => {
     );
     renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
     expect(await screen.findByTestId("chessboard")).toHaveAttribute("data-orientation", "black");
+  });
+
+  it("lets the player flip the drill board and flip it back", async () => {
+    const user = userEvent.setup();
+    server.use(
+      http.get("*/api/users/:username/scenarios/queue", () =>
+        HttpResponse.json([scenario({ side_to_move: "white", user_color: "white" })]),
+      ),
+    );
+    renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
+    expect(await screen.findByTestId("chessboard")).toHaveAttribute("data-orientation", "white");
+
+    await user.click(screen.getByRole("button", { name: "Flip board" }));
+    expect(screen.getByTestId("chessboard")).toHaveAttribute("data-orientation", "black");
+
+    await user.click(screen.getByRole("button", { name: "Flip board" }));
+    expect(screen.getByTestId("chessboard")).toHaveAttribute("data-orientation", "white");
   });
 });
