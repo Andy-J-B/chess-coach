@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -7,10 +7,22 @@ import { server } from "@/mocks/server";
 import { DrillsPage } from "@/pages/DrillsPage";
 import { renderRoute } from "@/test/utils";
 
+type ChessboardProps = {
+  boardOrientation?: string;
+  areArrowsAllowed?: boolean;
+  customArrows?: unknown[];
+  customSquareStyles?: Record<string, Record<string, string>>;
+  onSquareClick?: () => void;
+  onSquareRightClick?: (square: string) => void;
+};
+
+const chessboardProps = vi.hoisted(() => ({ current: null as ChessboardProps | null }));
+
 vi.mock("react-chessboard", () => ({
-  Chessboard: (props: { boardOrientation?: string }) => (
-    <div data-testid="chessboard" data-orientation={props.boardOrientation} />
-  ),
+  Chessboard: (props: ChessboardProps) => {
+    chessboardProps.current = props;
+    return <div data-testid="chessboard" data-orientation={props.boardOrientation} />;
+  },
 }));
 
 function scenario(overrides: Record<string, unknown> = {}) {
@@ -69,5 +81,66 @@ describe("Board orientation", () => {
 
     await user.click(screen.getByRole("button", { name: "Flip board" }));
     expect(screen.getByTestId("chessboard")).toHaveAttribute("data-orientation", "white");
+  });
+});
+
+describe("Board annotations", () => {
+  it("enables right-click arrows and toggles square highlights", () => {
+    const { rerender } = render(<Board fen="start" orientation="white" />);
+    expect(chessboardProps.current?.areArrowsAllowed).toBe(true);
+
+    act(() => {
+      chessboardProps.current?.onSquareRightClick?.("e4");
+    });
+    expect(chessboardProps.current?.customSquareStyles?.e4).toEqual({
+      backgroundColor: "rgb(239 68 68 / 0.45)",
+    });
+
+    act(() => {
+      chessboardProps.current?.onSquareRightClick?.("e4");
+    });
+    expect(chessboardProps.current?.customSquareStyles).toBeUndefined();
+
+    act(() => {
+      chessboardProps.current?.onSquareRightClick?.("d5");
+    });
+    act(() => {
+      chessboardProps.current?.onSquareClick?.();
+    });
+    expect(chessboardProps.current?.customSquareStyles).toBeUndefined();
+
+    act(() => {
+      chessboardProps.current?.onSquareRightClick?.("d5");
+    });
+    rerender(<Board fen="start" orientation="white" label="Updated" />);
+    expect(chessboardProps.current?.customSquareStyles?.d5).toEqual({
+      backgroundColor: "rgb(239 68 68 / 0.45)",
+    });
+    rerender(
+      <Board
+        fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        orientation="white"
+      />,
+    );
+    expect(chessboardProps.current?.customSquareStyles).toBeUndefined();
+  });
+
+  it("keeps the customArrows reference stable across re-renders", () => {
+    const { rerender } = render(
+      <Board fen="start" orientation="white" arrows={[["e2", "e4", "#34d399"]]} />,
+    );
+    const first = chessboardProps.current?.customArrows;
+    rerender(
+      <Board fen="start" orientation="white" arrows={[["e2", "e4", "#34d399"]]} label="Again" />,
+    );
+    expect(chessboardProps.current?.customArrows).toBe(first);
+    rerender(
+      <Board
+        fen="rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1"
+        orientation="white"
+        arrows={[["e2", "e4", "#34d399"]]}
+      />,
+    );
+    expect(chessboardProps.current?.customArrows).not.toBe(first);
   });
 });

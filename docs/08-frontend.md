@@ -35,7 +35,7 @@ Note: `chessground` is a valid alternative board library; stay with `react-chess
 - Show server-provided facts only: no new evaluation and no claim that alternative moves are accepted.
 
 ### `/games/:id` Game Review
-- Left: `Board` component (orientation = user color), move navigation (keyboard ←/→/Home/End), highlight last move, optional engine best-move arrow (green) and played-move arrow (red) for selected mistake.
+- Left: `Board` component (orientation = user color, with a "Flip board" control), move navigation (keyboard ←/→/Home/End), highlight last move, optional engine best-move arrow (green) and played-move arrow (red) for selected mistake, and player annotations (right-drag to draw arrows, right-click a square to highlight; annotations clear when the position changes).
 - Right: move list in SAN pairs with classification icons/colors (blunder ??, mistake ?, inaccuracy ?!), tags as chips, clock/time spent column.
 - Below: **eval graph** (win% over plies, user POV) with markers on blunders; clicking jumps to ply. Phase bands shaded.
 - **Coach panel**: when a mistake move is selected, fetch `GET /moves/{id}/explanation`; show headline, what happened, better line (clicking SAN plays the line on a *preview board* without altering main state), lesson, and "Drill this position" if a scenario exists (match by source move).
@@ -52,7 +52,7 @@ Note: `chessground` is a valid alternative board library; stay with `react-chess
 
 ### Shared components
 `Board` (wraps react-chessboard; props: fen, orientation, arrows, onMove, interactive, onFlip), `EvalBar`, `EvalGraph`, `MoveList`, `ClassificationBadge`, `TagChip`, `SkillRadar`, `WeaknessCard`, `ProgressStepper`, `ErrorBanner`, `ConfidenceBadge`.
-Both board pages expose a "Flip board" control (`onFlip`) that toggles the viewing side; the flip resets when a new game or drill loads.
+Both board pages expose a "Flip board" control (`onFlip`) that toggles the viewing side; the flip resets when a new game or drill loads. Right-click drag draws arrows and right-click toggles a square highlight; both annotations reset when the FEN changes.
 
 ## UX / quality requirements
 - Responsive (≥ 360 px wide); board scales to container; no horizontal scroll.
