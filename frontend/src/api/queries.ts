@@ -39,11 +39,11 @@ export function useGames(username: string, timeClass?: string) {
   });
 }
 
-export function useGame(gameId: number) {
+export function useGame(gameId: number | null) {
   return useQuery({
     queryKey: ["game", gameId],
-    queryFn: () => fetchGame(gameId),
-    enabled: Number.isFinite(gameId),
+    queryFn: () => fetchGame(gameId as number),
+    enabled: gameId !== null && Number.isFinite(gameId),
   });
 }
 
