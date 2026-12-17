@@ -159,6 +159,52 @@
         "title": "CoachExplanation",
         "type": "object"
       },
+      "EngineMoveRequest": {
+        "properties": {
+          "fen": {
+            "minLength": 1,
+            "title": "Fen",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fen"
+        ],
+        "title": "EngineMoveRequest",
+        "type": "object"
+      },
+      "EngineMoveResponse": {
+        "properties": {
+          "depth": {
+            "title": "Depth",
+            "type": "integer"
+          },
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          },
+          "score": {
+            "$ref": "#/components/schemas/EvalScore"
+          },
+          "uci": {
+            "title": "Uci",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uci",
+          "san",
+          "fen",
+          "score",
+          "depth"
+        ],
+        "title": "EngineMoveResponse",
+        "type": "object"
+      },
       "EvalScore": {
         "description": "Engine score from White's point of view.",
         "properties": {
@@ -1517,6 +1563,47 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/engine/move": {
+      "post": {
+        "operationId": "engine_move_api_engine_move_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineMoveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Engine Move",
+        "tags": [
+          "engine"
+        ]
+      }
+    },
     "/api/games/{game_id}": {
       "get": {
         "operationId": "get_game_api_games__game_id__get",

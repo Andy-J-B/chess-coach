@@ -151,6 +151,20 @@ class HintResponse(BaseModel):
     hint: str
 
 
+class EngineMoveRequest(BaseModel):
+    fen: str = Field(min_length=1)
+
+
+class EngineMoveResponse(BaseModel):
+    uci: str
+    san: str
+    fen: str
+    """Position after Stockfish's move."""
+    score: EvalScore
+    """White-POV evaluation of Stockfish's chosen line."""
+    depth: int
+
+
 class HealthResponse(BaseModel):
     status: str
     db: bool
@@ -164,6 +178,8 @@ class ProfileSummaryResponse(BaseModel):
 __all__ = [
     "AttemptRequest",
     "AttemptResult",
+    "EngineMoveRequest",
+    "EngineMoveResponse",
     "GameDetail",
     "GameList",
     "GameSummary",

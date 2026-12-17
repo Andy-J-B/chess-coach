@@ -504,6 +504,43 @@ async def test_move_explanation_fallback(api) -> None:
     assert "e4" in body["headline"]
 
 
+async def test_engine_move_endpoint(api, monkeypatch) -> None:
+    from app.api.routers import engine as engine_router
+    from app.core.types import EngineLine, EvalScore
+
+    client, _ = api
+    start = chess.Board().fen()
+    monkeypatch.setattr(
+        engine_router,
+        "_analyse",
+        lambda fen: [EngineLine(rank=1, score=EvalScore(cp=24), pv_uci=["e2e4", "e7e5"])],
+    )
+
+    response = await client.post("/api/engine/move", json={"fen": start})
+    assert response.status_code == 200
+    body = response.json()
+    expected = chess.Board(start)
+    expected.push_uci("e2e4")
+    assert body["uci"] == "e2e4"
+    assert body["san"] == "e4"
+    assert body["fen"] == expected.fen()
+    assert body["score"] == {"cp": 24, "mate": None}
+    assert body["depth"] >= 1
+
+    invalid = await client.post("/api/engine/move", json={"fen": "not a fen"})
+    assert invalid.status_code == 422
+    assert invalid.json()["code"] == "validation_failed"
+
+    finished = await client.post("/api/engine/move", json={"fen": "7k/6Q1/6K1/8/8/8/8/8 b - - 0 1"})
+    assert finished.status_code == 422
+    assert finished.json()["code"] == "validation_failed"
+
+    monkeypatch.setattr(engine_router, "_analyse", lambda fen: [])
+    unavailable = await client.post("/api/engine/move", json={"fen": start})
+    assert unavailable.status_code == 503
+    assert unavailable.json()["code"] == "engine_unavailable"
+
+
 def test_openapi_snapshot_matches_committed_schema() -> None:
     import json
     from pathlib import Path
