@@ -16,6 +16,7 @@ describe("Drill player", () => {
     await user.click(screen.getByRole("button", { name: "Play" }));
 
     expect(await screen.findByText(/Not best/)).toBeInTheDocument();
+    expect(screen.getByText(/attempts 1/)).toBeInTheDocument();
 
     await user.type(input, "e2e4");
     await user.click(screen.getByRole("button", { name: "Play" }));

@@ -260,6 +260,7 @@ export function DrillsPage() {
   };
 
   const onResult = (result: AttemptResult, nextMoves: string[]) => {
+    setStats((current) => ({ ...current, attempts: current.attempts + 1 }));
     if (!result.correct) {
       setWrongCount((count) => count + 1);
       setFeedback({ correct: false, text: result.feedback });
