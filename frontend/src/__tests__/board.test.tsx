@@ -8,6 +8,7 @@ import { DrillsPage } from "@/pages/DrillsPage";
 import { renderRoute } from "@/test/utils";
 
 type ChessboardProps = {
+  animationDuration?: number;
   boardOrientation?: string;
   areArrowsAllowed?: boolean;
   customArrows?: unknown[];
@@ -46,6 +47,12 @@ describe("Board orientation", () => {
   it("passes the requested orientation to react-chessboard", () => {
     render(<Board fen="start" orientation="black" />);
     expect(screen.getByTestId("chessboard")).toHaveAttribute("data-orientation", "black");
+    expect(chessboardProps.current?.animationDuration).toBe(300);
+  });
+
+  it("forwards a custom animation duration to react-chessboard", () => {
+    render(<Board fen="start" orientation="white" animationDuration={700} />);
+    expect(chessboardProps.current?.animationDuration).toBe(700);
   });
 
   it("orients a drill to the player's colour from the source game", async () => {

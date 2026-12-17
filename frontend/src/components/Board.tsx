@@ -10,6 +10,8 @@ type BoardProps = {
   /** Squares of the last played move, highlighted with a translucent overlay. */
   highlight?: [string, string] | null;
   interactive?: boolean;
+  /** Time in milliseconds for pieces to slide when the position changes. */
+  animationDuration?: number;
   onMove?: (from: string, to: string) => boolean;
   /** When provided, render a control that lets the player flip the board. */
   onFlip?: () => void;
@@ -26,6 +28,7 @@ export function Board({
   arrows = NO_ARROWS,
   highlight = null,
   interactive = false,
+  animationDuration = 300,
   onMove,
   onFlip,
   label = "Chess board",
@@ -76,6 +79,7 @@ export function Board({
         <Chessboard
           position={fen}
           boardOrientation={orientation}
+          animationDuration={animationDuration}
           arePiecesDraggable={interactive}
           areArrowsAllowed
           customArrows={customArrows}
