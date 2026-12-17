@@ -13,6 +13,7 @@ export type JobOut = components["schemas"]["JobOut"];
 export type SyncResponse = components["schemas"]["SyncResponse"];
 export type MistakeExample = components["schemas"]["MistakeExample"];
 export type MistakesResponse = components["schemas"]["MistakesResponse"];
+export type EngineMoveResponse = components["schemas"]["EngineMoveResponse"];
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -184,4 +185,8 @@ export function generateScenarios(username: string, count = 20) {
       body: { count, focus_tags: null },
     }),
   );
+}
+
+export function fetchEngineMove(fen: string) {
+  return unwrap(api.POST("/api/engine/move", { body: { fen } }));
 }

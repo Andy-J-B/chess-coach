@@ -1,3 +1,4 @@
+import { Chess } from "chess.js";
 import { http, HttpResponse } from "msw";
 import type { components } from "@/api/schema";
 import {
@@ -178,6 +179,36 @@ export const handlers = [
       next_opponent_move: done ? null : scenario.solution_pv_uci[moves.length * 2 - 1],
       box: Math.min(5, moves.length + 1),
       due_at: new Date().toISOString(),
+    });
+  }),
+
+  http.post("*/api/engine/move", async ({ request }) => {
+    const body = (await request.json()) as components["schemas"]["EngineMoveRequest"];
+    let board: Chess;
+    try {
+      board = new Chess(body.fen);
+    } catch {
+      return problem(422, "validation_failed", "Invalid FEN");
+    }
+    if (board.isGameOver()) {
+      return problem(422, "validation_failed", "Position is already over");
+    }
+    const legal = board.moves({ verbose: true });
+    if (!legal.length) {
+      return problem(422, "validation_failed", "Position is already over");
+    }
+    const chosen = legal[0];
+    const played = board.move({
+      from: chosen.from,
+      to: chosen.to,
+      promotion: chosen.promotion ?? "q",
+    });
+    return HttpResponse.json({
+      uci: `${played.from}${played.to}${played.promotion ?? ""}`,
+      san: played.san,
+      fen: board.fen(),
+      score: { cp: 0, mate: null },
+      depth: 16,
     });
   }),
 
