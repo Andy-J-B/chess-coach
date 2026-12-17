@@ -25,7 +25,9 @@ from app.core.timing import incr, timed
 from app.core.types import EngineLine, EvalScore
 from app.core.winprob import mate_to_cp
 
-EngineTask = tuple[str, int, int, str, int, int]  # fen, depth, multipv, path, threads, hash
+EngineTask = tuple[
+    str, int, int, str, int, int, bool
+]  # fen, depth, multipv, path, threads, hash, fresh
 
 _ENGINES: dict[tuple[int, str, int, int], chess.engine.SimpleEngine] = {}
 _ENGINE_LOCK = threading.Lock()
@@ -66,11 +68,13 @@ atexit.register(_close_all)
 
 
 def _worker_analyse(task: EngineTask) -> list[EngineLine]:
-    fen, depth, multipv, path, threads, hash_mb = task
+    fen, depth, multipv, path, threads, hash_mb, fresh = task
     last_error: Exception | None = None
     for attempt in range(2):
         try:
             engine = _get_engine(path, threads, hash_mb)
+            if fresh:
+                engine.configure({"Clear Hash": None})
             infos = engine.analyse(
                 chess.Board(fen),
                 chess.engine.Limit(depth=depth),
@@ -154,15 +158,22 @@ class EnginePool:
             self._version = _probe_version(self.path)
         return self._version
 
-    def analyse(self, fen: str, depth: int, multipv: int) -> list[EngineLine]:
-        return self.analyse_many([(fen, depth, multipv)])[0]
+    def analyse(
+        self, fen: str, depth: int, multipv: int, *, fresh: bool = False
+    ) -> list[EngineLine]:
+        return self._analyse_many([(fen, depth, multipv)], fresh=fresh)[0]
 
     def analyse_many(self, requests: list[tuple[str, int, int]]) -> list[list[EngineLine]]:
+        return self._analyse_many(requests, fresh=False)
+
+    def _analyse_many(
+        self, requests: list[tuple[str, int, int]], *, fresh: bool
+    ) -> list[list[EngineLine]]:
         if not requests:
             return []
         executor = self._ensure_executor()
         tasks: list[EngineTask] = [
-            (fen, depth, multipv, self.path, self.config.threads, self.config.hash_mb)
+            (fen, depth, multipv, self.path, self.config.threads, self.config.hash_mb, fresh)
             for fen, depth, multipv in requests
         ]
         self.analysis_calls += len(tasks)

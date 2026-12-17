@@ -212,6 +212,75 @@ export const handlers = [
     });
   }),
 
+  http.post("*/api/engine/evaluate", async ({ request }) => {
+    const body = (await request.json()) as components["schemas"]["EngineEvaluationRequest"];
+    let board: Chess;
+    try {
+      board = new Chess(body.fen);
+    } catch {
+      return problem(422, "validation_failed", "Invalid FEN");
+    }
+    if (board.isGameOver()) {
+      return problem(422, "validation_failed", "Position is already over");
+    }
+    const legal = board.moves({ verbose: true });
+    if (!legal.length) {
+      return problem(422, "validation_failed", "Position is already over");
+    }
+    const whiteSign = board.turn() === "w" ? 1 : -1;
+    const lines: components["schemas"]["EngineLineOut"][] = legal
+      .slice(0, 3)
+      .map((move, index) => ({
+        rank: index + 1,
+        uci: `${move.from}${move.to}${move.promotion ?? ""}`,
+        san: move.san,
+        score: { cp: whiteSign * (20 - index * 10), mate: null },
+      }));
+
+    let played: components["schemas"]["PlayedMoveAssessment"] | null = null;
+    if (body.move) {
+      const candidate = new Chess(body.fen);
+      const raw = body.move.trim();
+      let applied: ReturnType<Chess["move"]>;
+      try {
+        if (/^[a-h][1-8][a-h][1-8][qrbn]?$/i.test(raw)) {
+          applied = candidate.move({
+            from: raw.slice(0, 2).toLowerCase(),
+            to: raw.slice(2, 4).toLowerCase(),
+            promotion: raw.slice(4, 5).toLowerCase() || "q",
+          });
+        } else {
+          applied = candidate.move(raw);
+        }
+      } catch {
+        return problem(422, "validation_failed", "Move is not legal in this position");
+      }
+      const uci = `${applied.from}${applied.to}${applied.promotion ?? ""}`;
+      const best = lines[0];
+      const matchIndex = lines.findIndex((line) => line.uci === uci);
+      const classification: components["schemas"]["PlayedMoveAssessment"]["classification"] =
+        matchIndex === 0 ? "best" : matchIndex > 0 ? "good" : "inaccuracy";
+      played = {
+        uci,
+        san: applied.san,
+        classification,
+        played_best: matchIndex === 0,
+        cp_loss: matchIndex === 0 ? 0 : matchIndex > 0 ? matchIndex * 10 : 25,
+        win_loss: matchIndex === 0 ? 0 : matchIndex > 0 ? matchIndex * 1.5 : 3.5,
+        best_uci: best.uci,
+        best_san: best.san,
+      };
+    }
+
+    return HttpResponse.json({
+      fen: board.fen(),
+      side_to_move: board.turn() === "w" ? "white" : "black",
+      depth: 16,
+      lines,
+      played,
+    });
+  }),
+
   http.get("*/api/moves/:moveId/explanation", ({ params }) => {
     const move =
       mockGameDetail.moves.find((item) => item.id === Number(params.moveId)) ??

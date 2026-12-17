@@ -14,6 +14,9 @@ export type SyncResponse = components["schemas"]["SyncResponse"];
 export type MistakeExample = components["schemas"]["MistakeExample"];
 export type MistakesResponse = components["schemas"]["MistakesResponse"];
 export type EngineMoveResponse = components["schemas"]["EngineMoveResponse"];
+export type EngineEvaluationResponse = components["schemas"]["EngineEvaluationResponse"];
+export type EngineLineOut = components["schemas"]["EngineLineOut"];
+export type PlayedMoveAssessment = components["schemas"]["PlayedMoveAssessment"];
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -189,4 +192,12 @@ export function generateScenarios(username: string, count = 20) {
 
 export function fetchEngineMove(fen: string) {
   return unwrap(api.POST("/api/engine/move", { body: { fen } }));
+}
+
+export function fetchEngineEvaluation(fen: string, move?: string) {
+  return unwrap(
+    api.POST("/api/engine/evaluate", {
+      body: { fen, move: move ?? null },
+    }),
+  );
 }

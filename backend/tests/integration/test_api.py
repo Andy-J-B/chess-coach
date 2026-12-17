@@ -541,6 +541,64 @@ async def test_engine_move_endpoint(api, monkeypatch) -> None:
     assert unavailable.json()["code"] == "engine_unavailable"
 
 
+async def test_engine_evaluate_endpoint(api, monkeypatch) -> None:
+    from app.api.routers import engine as engine_router
+    from app.core.types import EngineLine, EvalScore
+
+    client, _ = api
+    start = chess.Board().fen()
+    after_d4_board = chess.Board(start)
+    after_d4_board.push_uci("d2d4")
+    after_d4 = after_d4_board.fen()
+
+    def fake_analyse(fen: str, multipv: int = 1) -> list[EngineLine]:
+        if fen == start:
+            return [
+                EngineLine(rank=1, score=EvalScore(cp=100), pv_uci=["e2e4", "e7e5"]),
+                EngineLine(rank=2, score=EvalScore(cp=80), pv_uci=["d2d4"]),
+                EngineLine(rank=3, score=EvalScore(cp=50), pv_uci=["g1f3"]),
+            ]
+        if fen == after_d4 and multipv == 1:
+            return [EngineLine(rank=1, score=EvalScore(cp=-500), pv_uci=["d7d5"])]
+        raise AssertionError(f"unexpected engine request: {fen} {multipv}")
+
+    monkeypatch.setattr(engine_router, "_analyse", fake_analyse)
+
+    position = await client.post("/api/engine/evaluate", json={"fen": start})
+    assert position.status_code == 200
+    body = position.json()
+    assert body["fen"] == start
+    assert body["side_to_move"] == "white"
+    assert body["played"] is None
+    assert [line["san"] for line in body["lines"]] == ["e4", "d4", "Nf3"]
+    assert [line["rank"] for line in body["lines"]] == [1, 2, 3]
+    assert body["lines"][0]["score"] == {"cp": 100, "mate": None}
+
+    best = await client.post("/api/engine/evaluate", json={"fen": start, "move": "e2e4"})
+    assert best.status_code == 200
+    played_best = best.json()["played"]
+    assert played_best["played_best"] is True
+    assert played_best["classification"] == "best"
+    assert played_best["cp_loss"] == 0
+    assert played_best["best_san"] == "e4"
+
+    worse = await client.post("/api/engine/evaluate", json={"fen": start, "move": "d2d4"})
+    assert worse.status_code == 200
+    played_worse = worse.json()["played"]
+    assert played_worse["played_best"] is False
+    assert played_worse["classification"] == "blunder"
+    assert played_worse["cp_loss"] == 600
+    assert played_worse["best_san"] == "e4"
+
+    illegal = await client.post("/api/engine/evaluate", json={"fen": start, "move": "e7e5"})
+    assert illegal.status_code == 422
+    assert illegal.json()["code"] == "validation_failed"
+
+    invalid = await client.post("/api/engine/evaluate", json={"fen": "not a fen"})
+    assert invalid.status_code == 422
+    assert invalid.json()["code"] == "validation_failed"
+
+
 def test_openapi_snapshot_matches_committed_schema() -> None:
     import json
     from pathlib import Path

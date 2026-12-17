@@ -165,6 +165,38 @@ class EngineMoveResponse(BaseModel):
     depth: int
 
 
+class EngineLineOut(BaseModel):
+    rank: int
+    uci: str
+    san: str
+    score: EvalScore
+    """White-POV evaluation of this line."""
+
+
+class PlayedMoveAssessment(BaseModel):
+    uci: str
+    san: str
+    classification: Classification
+    played_best: bool
+    cp_loss: int
+    win_loss: float
+    best_uci: str
+    best_san: str
+
+
+class EngineEvaluationRequest(BaseModel):
+    fen: str = Field(min_length=1)
+    move: str | None = Field(default=None, min_length=1)
+
+
+class EngineEvaluationResponse(BaseModel):
+    fen: str
+    side_to_move: Color
+    depth: int
+    lines: list[EngineLineOut]
+    played: PlayedMoveAssessment | None = None
+
+
 class HealthResponse(BaseModel):
     status: str
     db: bool
@@ -178,6 +210,9 @@ class ProfileSummaryResponse(BaseModel):
 __all__ = [
     "AttemptRequest",
     "AttemptResult",
+    "EngineEvaluationRequest",
+    "EngineEvaluationResponse",
+    "EngineLineOut",
     "EngineMoveRequest",
     "EngineMoveResponse",
     "GameDetail",
@@ -188,6 +223,7 @@ __all__ = [
     "JobOut",
     "MistakesResponse",
     "MoveOut",
+    "PlayedMoveAssessment",
     "ProfileSummaryResponse",
     "ScenarioGenerateRequest",
     "ScenarioGenerateResponse",

@@ -159,6 +159,100 @@
         "title": "CoachExplanation",
         "type": "object"
       },
+      "EngineEvaluationRequest": {
+        "properties": {
+          "fen": {
+            "minLength": 1,
+            "title": "Fen",
+            "type": "string"
+          },
+          "move": {
+            "anyOf": [
+              {
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Move"
+          }
+        },
+        "required": [
+          "fen"
+        ],
+        "title": "EngineEvaluationRequest",
+        "type": "object"
+      },
+      "EngineEvaluationResponse": {
+        "properties": {
+          "depth": {
+            "title": "Depth",
+            "type": "integer"
+          },
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/EngineLineOut"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "played": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayedMoveAssessment"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "side_to_move": {
+            "title": "Side To Move",
+            "type": "string"
+          }
+        },
+        "required": [
+          "fen",
+          "side_to_move",
+          "depth",
+          "lines"
+        ],
+        "title": "EngineEvaluationResponse",
+        "type": "object"
+      },
+      "EngineLineOut": {
+        "properties": {
+          "rank": {
+            "title": "Rank",
+            "type": "integer"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          },
+          "score": {
+            "$ref": "#/components/schemas/EvalScore"
+          },
+          "uci": {
+            "title": "Uci",
+            "type": "string"
+          }
+        },
+        "required": [
+          "rank",
+          "uci",
+          "san",
+          "score"
+        ],
+        "title": "EngineLineOut",
+        "type": "object"
+      },
       "EngineMoveRequest": {
         "properties": {
           "fen": {
@@ -1058,6 +1152,62 @@
         "title": "MoveOut",
         "type": "object"
       },
+      "PlayedMoveAssessment": {
+        "properties": {
+          "best_san": {
+            "title": "Best San",
+            "type": "string"
+          },
+          "best_uci": {
+            "title": "Best Uci",
+            "type": "string"
+          },
+          "classification": {
+            "enum": [
+              "best",
+              "excellent",
+              "good",
+              "inaccuracy",
+              "mistake",
+              "blunder"
+            ],
+            "title": "Classification",
+            "type": "string"
+          },
+          "cp_loss": {
+            "title": "Cp Loss",
+            "type": "integer"
+          },
+          "played_best": {
+            "title": "Played Best",
+            "type": "boolean"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          },
+          "uci": {
+            "title": "Uci",
+            "type": "string"
+          },
+          "win_loss": {
+            "title": "Win Loss",
+            "type": "number"
+          }
+        },
+        "required": [
+          "uci",
+          "san",
+          "classification",
+          "played_best",
+          "cp_loss",
+          "win_loss",
+          "best_uci",
+          "best_san"
+        ],
+        "title": "PlayedMoveAssessment",
+        "type": "object"
+      },
       "ProfileSummaryResponse": {
         "properties": {
           "summary": {
@@ -1563,6 +1713,47 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/engine/evaluate": {
+      "post": {
+        "operationId": "engine_evaluate_api_engine_evaluate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EngineEvaluationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EngineEvaluationResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Engine Evaluate",
+        "tags": [
+          "engine"
+        ]
+      }
+    },
     "/api/engine/move": {
       "post": {
         "operationId": "engine_move_api_engine_move_post",
