@@ -43,8 +43,9 @@ function applyUci(fen: string, uci: string): string | null {
   }
 }
 
-function linePositions(fen: string, moves: string[]): string[] {
+function lineHistory(fen: string, moves: string[]): { fens: string[]; moves: string[] } {
   const fens = [fen];
+  const played: string[] = [];
   let current = fen;
   for (const uci of moves) {
     const next = applyUci(current, uci);
@@ -52,9 +53,10 @@ function linePositions(fen: string, moves: string[]): string[] {
       break;
     }
     fens.push(next);
+    played.push(uci);
     current = next;
   }
-  return fens;
+  return { fens, moves: played };
 }
 
 function formatSolutionLine(fen: string, moves: string[]): string {
@@ -103,7 +105,7 @@ const EMPTY_STATS: Stats = { solved: 0, attempts: 0, hints: 0, timeMs: 0, missed
 const OPPONENT_MOVE_DELAY_MS = 1000;
 const OPPONENT_MOVE_ANIMATION_MS = 700;
 
-type MoveHistory = { fens: string[]; index: number };
+type MoveHistory = { fens: string[]; moves: string[]; index: number };
 
 export function DrillsPage() {
   const { username = "demo" } = useParams();
@@ -118,7 +120,11 @@ export function DrillsPage() {
   const scenarios = useMemo(() => (focus ? all.filter(focus.matches) : all), [all, focus]);
 
   const [index, setIndex] = useState(0);
-  const [moveHistory, setMoveHistory] = useState<MoveHistory>({ fens: [], index: 0 });
+  const [moveHistory, setMoveHistory] = useState<MoveHistory>({
+    fens: [],
+    moves: [],
+    index: 0,
+  });
   const [userMoves, setUserMoves] = useState<string[]>([]);
   const [pendingOpponent, setPendingOpponent] = useState(false);
   const [feedback, setFeedback] = useState<{ correct: boolean; text: string } | null>(null);
@@ -165,7 +171,7 @@ export function DrillsPage() {
     if (!scenario) {
       return;
     }
-    setMoveHistory({ fens: [scenario.fen], index: 0 });
+    setMoveHistory({ fens: [scenario.fen], moves: [], index: 0 });
     setUserMoves([]);
     setPendingOpponent(false);
     setFeedback(null);
@@ -352,15 +358,20 @@ export function DrillsPage() {
   // to move after an opponent reply or in a curated position).
   const baseOrientation = orientationFor(scenario.user_color ?? scenario.side_to_move);
   const orientation = flipped ? oppositeOrientation(baseOrientation) : baseOrientation;
+  const lastMoveUci = moveHistory.index > 0 ? moveHistory.moves[moveHistory.index - 1] : null;
+  const lastMoveHighlight: [string, string] | null = lastMoveUci
+    ? [lastMoveUci.slice(0, 2), lastMoveUci.slice(2, 4)]
+    : null;
 
-  const appendPosition = (nextFen: string) => {
+  const appendPosition = (nextFen: string, uci: string) => {
     setMoveHistory((current) => {
       if (current.fens[current.fens.length - 1] === nextFen) {
         return current;
       }
       const wasLive = current.index === current.fens.length - 1;
       const fens = current.fens.length ? [...current.fens, nextFen] : [scenario.fen, nextFen];
-      return { fens, index: wasLive ? fens.length - 1 : current.index };
+      const moves = current.fens.length ? [...current.moves, uci] : [uci];
+      return { fens, moves, index: wasLive ? fens.length - 1 : current.index };
     });
   };
 
@@ -407,7 +418,7 @@ export function DrillsPage() {
     setUserMoves(nextMoves);
     const afterUser = applyUci(liveFen, nextMoves[nextMoves.length - 1]);
     if (afterUser) {
-      appendPosition(afterUser);
+      appendPosition(afterUser, nextMoves[nextMoves.length - 1]);
     }
     setFeedback({ correct: true, text: result.feedback });
 
@@ -433,7 +444,7 @@ export function DrillsPage() {
         }
         const afterOpponent = applyUci(fromFen, opponentMove);
         if (afterOpponent) {
-          appendPosition(afterOpponent);
+          appendPosition(afterOpponent, opponentMove);
         }
         setPendingOpponent(false);
       }, OPPONENT_MOVE_DELAY_MS);
@@ -510,7 +521,7 @@ export function DrillsPage() {
           setFeedback({ correct: false, text: result.feedback });
           const line = result.solution_pv ?? [];
           if (line.length) {
-            setMoveHistory({ fens: linePositions(scenario.fen, line), index: 0 });
+            setMoveHistory({ ...lineHistory(scenario.fen, line), index: 0 });
           }
         },
       },
@@ -543,6 +554,7 @@ export function DrillsPage() {
           <Board
             fen={boardFen}
             orientation={orientation}
+            highlight={lastMoveHighlight}
             interactive={!done && !attempt.isPending && !pendingOpponent && !viewingPast}
             animationDuration={OPPONENT_MOVE_ANIMATION_MS}
             onMove={playMove}

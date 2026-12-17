@@ -1,4 +1,4 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
@@ -61,6 +61,32 @@ describe("Board orientation", () => {
     );
     renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
     expect(await screen.findByTestId("chessboard")).toHaveAttribute("data-orientation", "black");
+  });
+
+  it("highlights the last played move on the drill board", async () => {
+    const user = userEvent.setup();
+    renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
+
+    const input = await screen.findByLabelText("Move in UCI or SAN notation");
+    expect(chessboardProps.current?.customSquareStyles).toBeUndefined();
+
+    await user.type(input, "e2e4{Enter}");
+    await waitFor(() =>
+      expect(chessboardProps.current?.customSquareStyles?.e4).toEqual({
+        backgroundColor: "rgb(52 211 153 / 0.35)",
+      }),
+    );
+    expect(chessboardProps.current?.customSquareStyles?.e2).toEqual({
+      backgroundColor: "rgb(52 211 153 / 0.35)",
+    });
+
+    await user.click(screen.getByRole("button", { name: "Previous move" }));
+    expect(chessboardProps.current?.customSquareStyles).toBeUndefined();
+
+    await user.click(screen.getByRole("button", { name: "Next move" }));
+    expect(chessboardProps.current?.customSquareStyles?.e4).toEqual({
+      backgroundColor: "rgb(52 211 153 / 0.35)",
+    });
   });
 
   it("keeps the player's colour even when the side to move differs", async () => {
