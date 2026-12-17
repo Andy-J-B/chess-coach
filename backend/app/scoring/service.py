@@ -11,6 +11,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import settings
+from app.core.timing import incr, timed
 from app.core.types import SkillDimensionScore
 from app.db.models import Game, SkillScore
 from app.scoring.baselines import Baseline, get_baseline
@@ -109,10 +110,13 @@ def run(session: Session, user_id: int, game_ids: list[int]) -> None:
         scopes.extend(sorted(c for c in classes if c in {"bullet", "blitz", "rapid", "daily"}))
     size = settings.analysis.scoring_window_games
     for scope in dict.fromkeys(scopes):
-        scores = compute_skills(session, user_id, scope=scope, window=size)
+        with timed("scoring.compute"):
+            scores = compute_skills(session, user_id, scope=scope, window=size)
         if not scores:
             continue
-        persist_scores(session, user_id, scope, scores, size)
+        with timed("scoring.persist"):
+            persist_scores(session, user_id, scope, scores, size)
+        incr("scoring.scopes")
 
 
 def load_scores(session: Session, user_id: int, scope: str = "all") -> list[SkillDimensionScore]:

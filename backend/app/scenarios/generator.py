@@ -14,6 +14,7 @@ from app.analysis.engine_pool import EnginePool
 from app.analysis.eval_cache import EvalCache
 from app.core.chess_utils import fen_key
 from app.core.config import settings
+from app.core.timing import incr, timed
 from app.core.types import ScenarioGoal
 from app.db.models import Game, Move, MoveTag, Scenario, User
 from app.scenarios.focus import (
@@ -67,37 +68,45 @@ def generate(
     if user is None or count <= 0:
         return []
 
-    items = load_profile(session, user_id, "all") or compute_profile(session, user_id)
+    with timed("scenario.load_profile"):
+        items = load_profile(session, user_id, "all") or compute_profile(session, user_id)
     focuses = [focus_for_item(item) for item in items[:MAX_FOCUSES]]
     focus = focus_from_key(focus_key) if focus_key else None
     top_motifs = [next(iter(item.motifs)) for item in focuses if item.category == "tactic"][:5]
 
-    moves = _candidate_moves(session, user_id, focus_tags, focuses, focus)
+    with timed("scenario.candidate_moves"):
+        moves = _candidate_moves(session, user_id, focus_tags, focuses, focus)
     if not moves:
         return []
-    moves = _rank_moves(moves, [focus] if focus is not None else focuses)
+    incr("scenario.candidates", len(moves))
+    with timed("scenario.rank_moves"):
+        moves = _rank_moves(moves, [focus] if focus is not None else focuses)
 
-    drafts = _drafts(moves, top_motifs)
+    with timed("scenario.drafts"):
+        drafts = _drafts(moves, top_motifs)
     if not drafts:
         return []
+    incr("scenario.drafts", len(drafts))
 
     cfg = settings.analysis
     validation_depth = depth or cfg.depth + cfg.scenario_validation_extra_depth
     own_engine = cache is None and engine is None
     pool: EnginePool | None = None
-    if cache is None:
-        pool = engine if engine is not None else EnginePool()
-        cache = EvalCache(session, pool, depth=validation_depth, multipv=3)
+    with timed("scenario.engine_init"):
+        if cache is None:
+            pool = engine if engine is not None else EnginePool()
+            cache = EvalCache(session, pool, depth=validation_depth, multipv=3, label="scenario")
 
-    existing = {
-        (row.fen_key, row.scenario_type)
-        for row in session.scalars(select(Scenario).where(Scenario.user_id == user_id))
-    }
-    per_game = Counter(
-        row.source_game_id
-        for row in session.scalars(select(Scenario).where(Scenario.user_id == user_id))
-        if row.source_game_id is not None
-    )
+    with timed("scenario.load_existing"):
+        existing = {
+            (row.fen_key, row.scenario_type)
+            for row in session.scalars(select(Scenario).where(Scenario.user_id == user_id))
+        }
+        per_game = Counter(
+            row.source_game_id
+            for row in session.scalars(select(Scenario).where(Scenario.user_id == user_id))
+            if row.source_game_id is not None
+        )
 
     created: list[Scenario] = []
     try:
@@ -106,29 +115,36 @@ def generate(
                 break
             key = (fen_key(draft.fen), draft.scenario_type)
             if key in existing:
+                incr("scenario.duplicates")
                 continue
             if draft.source_game_id is not None and per_game[draft.source_game_id] >= MAX_PER_GAME:
+                incr("scenario.per_game_cap")
                 continue
-            validated = validate(draft, cache=cache, depth=validation_depth)
+            with timed("scenario.validate"):
+                validated = validate(draft, cache=cache, depth=validation_depth)
+            incr("scenario.validations")
             if validated is None:
+                incr("scenario.rejected")
                 continue
-            row = Scenario(
-                user_id=user_id,
-                fen=draft.fen,
-                fen_key=fen_key(draft.fen),
-                side_to_move=draft.side_to_move,
-                scenario_type=draft.scenario_type,
-                goal=draft.goal,
-                accepted_moves=validated.accepted_moves,
-                solution_pv_uci=validated.solution_pv_uci,
-                theme_tags=list(draft.theme_tags),
-                difficulty=validated.difficulty,
-                source_game_id=draft.source_game_id,
-                source_ply=draft.source_ply,
-                hint=validated.hint,
-            )
-            session.add(row)
-            session.flush()
+            with timed("scenario.persist"):
+                row = Scenario(
+                    user_id=user_id,
+                    fen=draft.fen,
+                    fen_key=fen_key(draft.fen),
+                    side_to_move=draft.side_to_move,
+                    scenario_type=draft.scenario_type,
+                    goal=draft.goal,
+                    accepted_moves=validated.accepted_moves,
+                    solution_pv_uci=validated.solution_pv_uci,
+                    theme_tags=list(draft.theme_tags),
+                    difficulty=validated.difficulty,
+                    source_game_id=draft.source_game_id,
+                    source_ply=draft.source_ply,
+                    hint=validated.hint,
+                )
+                session.add(row)
+                session.flush()
+            incr("scenario.created")
             created.append(row)
             existing.add(key)
             if draft.source_game_id is not None:
@@ -136,7 +152,8 @@ def generate(
         return created
     finally:
         if own_engine and pool is not None:
-            pool.close()
+            with timed("scenario.engine_close"):
+                pool.close()
 
 
 def _candidate_moves(

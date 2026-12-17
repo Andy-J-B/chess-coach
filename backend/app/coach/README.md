@@ -10,17 +10,19 @@ the database; it never supplies moves, evaluations or tactics.
    validation.
 2. `prompts.py` renders a versioned system prompt (`PROMPT_VERSION`) plus the
    facts JSON as the user message.
-3. `client.py` wraps the Anthropic SDK. With no `ANTHROPIC_API_KEY`,
-   `default_client()` returns `None` and the service skips the provider.
+3. `client.py` wraps OpenRouter's OpenAI-compatible Chat Completions API (and
+   keeps an Anthropic SDK fallback). With no `OPENROUTER_API_KEY` (and no
+   `ANTHROPIC_API_KEY`), `default_client()` returns `None` and the service skips
+   the provider.
 4. `validator.py` rejects schema errors, SAN tokens outside the facts,
    percentages/evaluations that disagree with stored numbers, invented motifs,
    and unknown `drill_tag` values.
 5. `templates.py` produces deterministic fallback text with the same facts.
-6. `service.py` caches by `sha256(facts + prompt_version + model)`, retries an
-   invalid LLM answer once, persists the result (including raw text for audit),
-   and enforces a per-user hourly call limit. Template results are cached under
-   the model name `template`, so adding an API key later does not return stale
-   fallback text.
+6. `service.py` caches by `sha256(facts + prompt_version + provider:model)`,
+   retries an invalid LLM answer once, persists the result with `provider` and
+   `model` (plus raw text for audit), and enforces a per-user hourly call limit.
+   Template results are cached under the model name `template`, so adding an API
+   key later does not return stale fallback text.
 
 ## Facts
 
@@ -55,8 +57,9 @@ the database; it never supplies moves, evaluations or tactics.
 
 ## Limitations
 
-- The SDK call does not request native JSON mode; it relies on the prompt and a
-  strict Pydantic parse.
+- OpenRouter requests JSON mode (`response_format={"type": "json_object"}`); the
+  Anthropic compatibility client still relies on the prompt and a strict
+  Pydantic parse.
 - The rate limiter is in-process, matching the sync limiter used elsewhere in
   the MVP; a multi-worker deployment would need shared state.
 - Profile validation is lighter than move validation: it checks schema, priority

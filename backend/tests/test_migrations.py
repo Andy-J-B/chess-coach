@@ -47,3 +47,49 @@ def test_models_match_migrations():
         diff = compare_metadata(context, Base.metadata)
     assert diff == [], f"Detected model/migration drift: {diff}"
     engine.dispose()
+
+
+@pytest.mark.integration
+def test_coach_provider_backfill():
+    """Old rows get a provider; template and unknown/newer rows are distinct."""
+
+    from alembic import command
+    from alembic.config import Config
+
+    url = _migration_database_url()
+    engine = create_engine(url, future=True)
+
+    with engine.begin() as connection:
+        connection.execute(text("DROP SCHEMA public CASCADE"))
+        connection.execute(text("CREATE SCHEMA public"))
+
+    cfg = Config("alembic.ini")
+    cfg.set_main_option("sqlalchemy.url", url)
+    command.upgrade(cfg, "0002")
+
+    with engine.begin() as connection:
+        connection.execute(
+            text(
+                """
+                INSERT INTO coach_explanations
+                    (cache_key, subject_type, subject_id, facts, prompt_version,
+                     model, text, validated, used_fallback)
+                VALUES
+                    ('a', 'move', 1, '{}'::jsonb, 'v1', 'template',
+                     '{}'::jsonb, true, true),
+                    ('b', 'move', 1, '{}'::jsonb, 'v1', 'claude-3-5-sonnet-latest',
+                     '{}'::jsonb, false, false),
+                    ('c', 'move', 1, '{}'::jsonb, 'v1', 'anthropic/claude-haiku-5.5',
+                     '{}'::jsonb, false, false)
+                """
+            )
+        )
+
+    command.upgrade(cfg, "head")
+
+    with engine.connect() as connection:
+        rows = connection.execute(
+            text("SELECT cache_key, provider FROM coach_explanations ORDER BY cache_key")
+        ).all()
+    assert rows == [("a", "template"), ("b", "anthropic"), ("c", "legacy")]
+    engine.dispose()

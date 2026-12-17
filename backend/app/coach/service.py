@@ -35,6 +35,7 @@ from app.db.models import CoachExplanationRow, Game, Move, User
 logger = logging.getLogger(__name__)
 
 TEMPLATE_MODEL = "template"
+TEMPLATE_PROVIDER = "template"
 EXPLAINABLE = {"inaccuracy", "mistake", "blunder"}
 MAX_LLM_ATTEMPTS = 2
 
@@ -72,8 +73,8 @@ def explain_move(
 
     facts = build_move_facts(session, row)
     llm = client if client is not None else default_client()
-    model = settings.coach_model if llm is not None else TEMPLATE_MODEL
-    key = cache_key(facts, model)
+    provider, model = _identity(llm)
+    key = cache_key(facts, provider, model)
     cached = _load_cached(session, key) if use_cache else None
     if cached is not None:
         cached_text = CoachText.model_validate(cached.text)
@@ -92,6 +93,7 @@ def explain_move(
             subject_type="move",
             subject_id=row.id,
             facts=facts.model_dump(mode="json"),
+            provider=TEMPLATE_PROVIDER,
             model=TEMPLATE_MODEL,
             text=fallback.model_dump(mode="json"),
             validated=True,
@@ -103,13 +105,14 @@ def explain_move(
     if not limiter.allow(_user_id(session, row)):
         logger.info("coach rate limit hit for user %s", _user_id(session, row))
         fallback = move_template(facts)
-        fallback_key = cache_key(facts, TEMPLATE_MODEL)
+        fallback_key = cache_key(facts, TEMPLATE_PROVIDER, TEMPLATE_MODEL)
         _store(
             session,
             key=fallback_key,
             subject_type="move",
             subject_id=row.id,
             facts=facts.model_dump(mode="json"),
+            provider=TEMPLATE_PROVIDER,
             model=TEMPLATE_MODEL,
             text=fallback.model_dump(mode="json"),
             validated=True,
@@ -128,6 +131,7 @@ def explain_move(
             subject_type="move",
             subject_id=row.id,
             facts=facts.model_dump(mode="json"),
+            provider=provider,
             model=model,
             text=fallback.model_dump(mode="json"),
             validated=False,
@@ -141,6 +145,7 @@ def explain_move(
         subject_type="move",
         subject_id=row.id,
         facts=facts.model_dump(mode="json"),
+        provider=provider,
         model=model,
         text=text.model_dump(mode="json"),
         validated=validated,
@@ -163,8 +168,8 @@ def explain_profile(
 
     facts = build_profile_facts(session, row.id, scope)
     llm = client if client is not None else default_client()
-    model = settings.coach_model if llm is not None else TEMPLATE_MODEL
-    key = cache_key(facts, model)
+    provider, model = _identity(llm)
+    key = cache_key(facts, provider, model)
     cached = _load_cached(session, key) if use_cache else None
     if cached is not None:
         cached_text = ProfileText.model_validate(cached.text)
@@ -183,6 +188,7 @@ def explain_profile(
             subject_type="profile",
             subject_id=row.id,
             facts=facts.model_dump(mode="json"),
+            provider=TEMPLATE_PROVIDER,
             model=TEMPLATE_MODEL,
             text=fallback.model_dump(mode="json"),
             validated=True,
@@ -194,13 +200,14 @@ def explain_profile(
     if not limiter.allow(row.id):
         logger.info("coach rate limit hit for user %s", row.id)
         fallback = profile_template(facts)
-        fallback_key = cache_key(facts, TEMPLATE_MODEL)
+        fallback_key = cache_key(facts, TEMPLATE_PROVIDER, TEMPLATE_MODEL)
         _store(
             session,
             key=fallback_key,
             subject_type="profile",
             subject_id=row.id,
             facts=facts.model_dump(mode="json"),
+            provider=TEMPLATE_PROVIDER,
             model=TEMPLATE_MODEL,
             text=fallback.model_dump(mode="json"),
             validated=True,
@@ -219,6 +226,7 @@ def explain_profile(
             subject_type="profile",
             subject_id=row.id,
             facts=facts.model_dump(mode="json"),
+            provider=provider,
             model=model,
             text=fallback.model_dump(mode="json"),
             validated=False,
@@ -232,6 +240,7 @@ def explain_profile(
         subject_type="profile",
         subject_id=row.id,
         facts=facts.model_dump(mode="json"),
+        provider=provider,
         model=model,
         text=text.model_dump(mode="json"),
         validated=validated,
@@ -240,14 +249,23 @@ def explain_profile(
     return _profile_explanation(text, used_fallback=False, validated=True, cached=False)
 
 
-def cache_key(facts: MoveFacts | ProfileFacts, model: str) -> str:
+def cache_key(facts: MoveFacts | ProfileFacts, provider: str, model: str) -> str:
     payload = json.dumps(
         facts.model_dump(mode="json"),
         sort_keys=True,
         separators=(",", ":"),
         ensure_ascii=False,
     )
-    return hashlib.sha256(f"{payload}{PROMPT_VERSION}{model}".encode()).hexdigest()
+    identity = f"{provider}:{model}"
+    return hashlib.sha256(f"{payload}{PROMPT_VERSION}{identity}".encode()).hexdigest()
+
+
+def _identity(client: LLMClient | None) -> tuple[str, str]:
+    if client is None:
+        return TEMPLATE_PROVIDER, TEMPLATE_MODEL
+    return str(getattr(client, "provider", "custom")), str(
+        getattr(client, "model", settings.coach_model)
+    )
 
 
 def _try_move_text(
@@ -307,6 +325,7 @@ def _store(
     subject_type: str,
     subject_id: int,
     facts: dict[str, Any],
+    provider: str,
     model: str,
     text: dict[str, Any],
     validated: bool,
@@ -319,6 +338,7 @@ def _store(
             subject_id=subject_id,
             facts=facts,
             prompt_version=PROMPT_VERSION,
+            provider=provider,
             model=model,
             text=text,
             validated=validated,

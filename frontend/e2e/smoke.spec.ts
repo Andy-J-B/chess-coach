@@ -20,11 +20,11 @@ test("demo sync, dashboard, review and drills", async ({ page }) => {
 
   await page.goto("/u/demo/drills");
   await expect(page.getByRole("heading", { name: "Drills" })).toBeVisible();
-  await page.getByLabel("Move in UCI notation").fill("a2a3");
+  await page.getByLabel("Move in UCI or SAN notation").fill("a2a3");
   await page.getByRole("button", { name: "Play" }).click();
   await expect(page.getByText(/Not best/)).toBeVisible();
 
-  await page.getByLabel("Move in UCI notation").fill("e2e4");
+  await page.getByLabel("Move in UCI or SAN notation").fill("e2e4");
   await page.getByRole("button", { name: "Play" }).click();
   await expect(page.getByText(/Correct: that is one of the engine's top moves/)).toBeVisible();
 });

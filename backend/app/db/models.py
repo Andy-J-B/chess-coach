@@ -225,6 +225,7 @@ class Scenario(Base):
     attempts: Mapped[list[ScenarioAttempt]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
+    source_game: Mapped[Game | None] = relationship("Game", lazy="joined", viewonly=True)
 
 
 class ScenarioAttempt(Base):
@@ -257,6 +258,7 @@ class CoachExplanationRow(Base):
     subject_id: Mapped[int] = mapped_column(Integer, nullable=False)
     facts: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     prompt_version: Mapped[str] = mapped_column(String(16), nullable=False)
+    provider: Mapped[str] = mapped_column(String(32), nullable=False)
     model: Mapped[str] = mapped_column(String(128), nullable=False)
     text: Mapped[dict[str, Any]] = mapped_column(JSONB, nullable=False)
     validated: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -295,10 +297,12 @@ class Job(Base):
     progress: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     stage: Mapped[str | None] = mapped_column(String(64))
     error: Mapped[str | None] = mapped_column(Text)
+    timings: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    heartbeat_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     locked_by: Mapped[str | None] = mapped_column(String(64))

@@ -3,7 +3,7 @@ BACKEND := backend
 PY := $(BACKEND)/.venv/bin/python
 PIP := $(BACKEND)/.venv/bin/pip
 
-.PHONY: help venv install up down migrate test test-engine lint format seed-demo worker api frontend-install frontend-dev frontend-check frontend-build frontend-e2e
+.PHONY: help venv install up down migrate test test-engine lint format seed-demo worker api timings bench-engine prune-timings frontend-install frontend-dev frontend-check frontend-build frontend-e2e
 
 help:
 	@grep -E '^[a-zA-Z_-]+:' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "\033[36m%-20s\033[0m %s\n", $$1, $$2}'
@@ -42,6 +42,15 @@ seed-demo:
 
 worker:
 	cd $(BACKEND) && .venv/bin/python -m app.jobs.worker
+
+timings: ## show recorded timing breakdowns (ARGS="--job 10")
+	cd $(BACKEND) && .venv/bin/python -m scripts.job_timings $(ARGS)
+
+bench-engine: ## measure Stockfish cost and pool scaling (ARGS="--positions 8")
+	cd $(BACKEND) && .venv/bin/python -m scripts.bench_engine $(ARGS)
+
+prune-timings: ## clear timing payloads from old finished jobs (ARGS="--days 30")
+	cd $(BACKEND) && .venv/bin/python -m scripts.prune_job_timings $(ARGS)
 
 api:
 	cd $(BACKEND) && .venv/bin/uvicorn app.api.main:app --reload --port 8000

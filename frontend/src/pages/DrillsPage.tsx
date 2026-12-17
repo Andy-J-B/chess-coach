@@ -7,7 +7,31 @@ import { Board } from "@/components/Board";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Loading } from "@/components/Loading";
 import { TagChip } from "@/components/TagChip";
+import { orientationFor, oppositeOrientation } from "@/lib/board";
 import { parseDrillFocus } from "@/lib/drillFocus";
+
+function parseMoveInput(fen: string, raw: string): string | null {
+  const input = raw.trim();
+  if (!input) {
+    return null;
+  }
+  const board = new Chess(fen);
+  const uci = input.toLowerCase();
+  try {
+    if (/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
+      const move = board.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.slice(4, 5) || "q",
+      });
+      return `${move.from}${move.to}${move.promotion ?? ""}`;
+    }
+    const move = board.move(input);
+    return `${move.from}${move.to}${move.promotion ?? ""}`;
+  } catch {
+    return null;
+  }
+}
 
 function applyUci(fen: string, uci: string): string | null {
   try {
@@ -19,20 +43,51 @@ function applyUci(fen: string, uci: string): string | null {
   }
 }
 
-function uciToSanLine(fen: string, moves: string[]): string[] {
+function linePositions(fen: string, moves: string[]): string[] {
+  const fens = [fen];
+  let current = fen;
+  for (const uci of moves) {
+    const next = applyUci(current, uci);
+    if (!next) {
+      break;
+    }
+    fens.push(next);
+    current = next;
+  }
+  return fens;
+}
+
+function formatSolutionLine(fen: string, moves: string[]): string {
   const board = new Chess(fen);
-  return moves.map((uci) => {
+  const [, turn = "w", , , , fullmove = "1"] = fen.split(" ");
+  let whiteToMove = turn !== "b";
+  let moveNumber = Number(fullmove) || 1;
+  const parts: string[] = [];
+  moves.forEach((uci, index) => {
+    let san = uci;
     try {
       const move = board.move({
         from: uci.slice(0, 2),
         to: uci.slice(2, 4),
         promotion: uci.slice(4, 5) || "q",
       });
-      return move.san;
+      san = move.san;
     } catch {
-      return uci;
+      // Keep the raw UCI token if the stored line is malformed.
     }
+    if (whiteToMove) {
+      parts.push(`${moveNumber}. ${san}`);
+    } else if (index === 0) {
+      parts.push(`${moveNumber}... ${san}`);
+    } else {
+      parts.push(san);
+    }
+    if (!whiteToMove) {
+      moveNumber += 1;
+    }
+    whiteToMove = !whiteToMove;
   });
+  return parts.join(" ");
 }
 
 type Stats = {
@@ -44,6 +99,11 @@ type Stats = {
 };
 
 const EMPTY_STATS: Stats = { solved: 0, attempts: 0, hints: 0, timeMs: 0, missed: [] };
+
+const OPPONENT_MOVE_DELAY_MS = 1000;
+const OPPONENT_MOVE_ANIMATION_MS = 700;
+
+type MoveHistory = { fens: string[]; index: number };
 
 export function DrillsPage() {
   const { username = "demo" } = useParams();
@@ -58,8 +118,9 @@ export function DrillsPage() {
   const scenarios = useMemo(() => (focus ? all.filter(focus.matches) : all), [all, focus]);
 
   const [index, setIndex] = useState(0);
-  const [fen, setFen] = useState<string | null>(null);
+  const [moveHistory, setMoveHistory] = useState<MoveHistory>({ fens: [], index: 0 });
   const [userMoves, setUserMoves] = useState<string[]>([]);
+  const [pendingOpponent, setPendingOpponent] = useState(false);
   const [feedback, setFeedback] = useState<{ correct: boolean; text: string } | null>(null);
   const [wrongCount, setWrongCount] = useState(0);
   const [hint, setHint] = useState<string | null>(null);
@@ -68,15 +129,23 @@ export function DrillsPage() {
   const [solution, setSolution] = useState<string[] | null>(null);
   const [stats, setStats] = useState<Stats>(EMPTY_STATS);
   const [finished, setFinished] = useState(false);
+  const [flipped, setFlipped] = useState(false);
   const [moveInput, setMoveInput] = useState("");
   const startedAt = useRef(performance.now());
+  const moveInputRef = useRef<HTMLInputElement | null>(null);
+  const opponentTimer = useRef<number | null>(null);
   const scenarioId = useRef<number | null>(null);
-  const promptRef = useRef<HTMLHeadingElement | null>(null);
+  const wasViewingPast = useRef(false);
+  const wasPendingOpponent = useRef(false);
   const attempt = useAttempt();
   const hintMutation = useHint();
 
   const scenario = scenarios[index];
   scenarioId.current = scenario?.id ?? null;
+  const liveFen = moveHistory.fens[moveHistory.fens.length - 1] ?? scenario?.fen ?? "";
+  const boardFen = moveHistory.fens[moveHistory.index] ?? scenario?.fen ?? "";
+  const viewingPast = moveHistory.index < moveHistory.fens.length - 1;
+  const moveCount = Math.max(0, moveHistory.fens.length - 1);
 
   useEffect(() => {
     if (!Number.isFinite(requestedScenario) || requestedScenario <= 0 || !scenarios.length) {
@@ -89,21 +158,98 @@ export function DrillsPage() {
   }, [requestedScenario, scenarios]);
 
   useEffect(() => {
+    if (opponentTimer.current !== null) {
+      window.clearTimeout(opponentTimer.current);
+      opponentTimer.current = null;
+    }
     if (!scenario) {
       return;
     }
-    setFen(scenario.fen);
+    setMoveHistory({ fens: [scenario.fen], index: 0 });
     setUserMoves([]);
+    setPendingOpponent(false);
     setFeedback(null);
     setWrongCount(0);
     setHint(null);
     setHintLevel(0);
     setDone(false);
     setSolution(null);
+    setFlipped(false);
     setMoveInput("");
     startedAt.current = performance.now();
-    promptRef.current?.focus();
+    moveInputRef.current?.focus();
   }, [scenario]);
+
+  useEffect(() => {
+    return () => {
+      if (opponentTimer.current !== null) {
+        window.clearTimeout(opponentTimer.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (finished || event.metaKey || event.ctrlKey || event.altKey) {
+        return;
+      }
+      const target = event.target as HTMLElement | null;
+      if (target) {
+        if (target.tagName === "TEXTAREA" || target.tagName === "SELECT") {
+          return;
+        }
+        if (target.tagName === "INPUT" && (target as HTMLInputElement).value !== "") {
+          return;
+        }
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        setMoveHistory((current) => ({
+          ...current,
+          index: Math.max(0, current.index - 1),
+        }));
+      } else if (event.key === "ArrowRight") {
+        event.preventDefault();
+        setMoveHistory((current) => ({
+          ...current,
+          index: Math.min(Math.max(0, current.fens.length - 1), current.index + 1),
+        }));
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        setMoveHistory((current) => ({ ...current, index: 0 }));
+      } else if (event.key === "End") {
+        event.preventDefault();
+        setMoveHistory((current) => ({
+          ...current,
+          index: Math.max(0, current.fens.length - 1),
+        }));
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [finished]);
+
+  useEffect(() => {
+    if (viewingPast) {
+      wasViewingPast.current = true;
+    } else if (wasViewingPast.current) {
+      wasViewingPast.current = false;
+      if (!done && !pendingOpponent) {
+        moveInputRef.current?.focus();
+      }
+    }
+  }, [viewingPast, done, pendingOpponent]);
+
+  useEffect(() => {
+    if (pendingOpponent) {
+      wasPendingOpponent.current = true;
+    } else if (wasPendingOpponent.current) {
+      wasPendingOpponent.current = false;
+      if (!done && !viewingPast) {
+        moveInputRef.current?.focus();
+      }
+    }
+  }, [pendingOpponent, done, viewingPast]);
 
   if (queue.isPending) {
     return <Loading label="Loading drills" />;
@@ -202,8 +348,39 @@ export function DrillsPage() {
     );
   }
 
-  const boardFen = fen ?? scenario.fen;
-  const orientation = scenario.side_to_move === "black" ? "black" : "white";
+  // Orient to the player's colour in the source game (not necessarily the side
+  // to move after an opponent reply or in a curated position).
+  const baseOrientation = orientationFor(scenario.user_color ?? scenario.side_to_move);
+  const orientation = flipped ? oppositeOrientation(baseOrientation) : baseOrientation;
+
+  const appendPosition = (nextFen: string) => {
+    setMoveHistory((current) => {
+      if (current.fens[current.fens.length - 1] === nextFen) {
+        return current;
+      }
+      const wasLive = current.index === current.fens.length - 1;
+      const fens = current.fens.length ? [...current.fens, nextFen] : [scenario.fen, nextFen];
+      return { fens, index: wasLive ? fens.length - 1 : current.index };
+    });
+  };
+
+  const stepBack = () => {
+    setMoveHistory((current) => ({ ...current, index: Math.max(0, current.index - 1) }));
+  };
+
+  const stepForward = () => {
+    setMoveHistory((current) => ({
+      ...current,
+      index: Math.min(Math.max(0, current.fens.length - 1), current.index + 1),
+    }));
+  };
+
+  const goLive = () => {
+    setMoveHistory((current) => ({
+      ...current,
+      index: Math.max(0, current.fens.length - 1),
+    }));
+  };
 
   const advance = () => {
     const elapsed = performance.now() - startedAt.current;
@@ -216,6 +393,7 @@ export function DrillsPage() {
   };
 
   const onResult = (result: AttemptResult, nextMoves: string[]) => {
+    setStats((current) => ({ ...current, attempts: current.attempts + 1 }));
     if (!result.correct) {
       setWrongCount((count) => count + 1);
       setFeedback({ correct: false, text: result.feedback });
@@ -227,9 +405,9 @@ export function DrillsPage() {
     }
 
     setUserMoves(nextMoves);
-    const afterUser = applyUci(boardFen, nextMoves[nextMoves.length - 1]);
+    const afterUser = applyUci(liveFen, nextMoves[nextMoves.length - 1]);
     if (afterUser) {
-      setFen(afterUser);
+      appendPosition(afterUser);
     }
     setFeedback({ correct: true, text: result.feedback });
 
@@ -242,21 +420,28 @@ export function DrillsPage() {
 
     if (result.next_opponent_move) {
       const opponentMove = result.next_opponent_move;
+      const fromFen = afterUser ?? liveFen;
       const id = scenario.id;
-      window.setTimeout(() => {
+      setPendingOpponent(true);
+      if (opponentTimer.current !== null) {
+        window.clearTimeout(opponentTimer.current);
+      }
+      opponentTimer.current = window.setTimeout(() => {
+        opponentTimer.current = null;
         if (scenarioId.current !== id) {
           return;
         }
-        const afterOpponent = applyUci(afterUser ?? boardFen, opponentMove);
+        const afterOpponent = applyUci(fromFen, opponentMove);
         if (afterOpponent) {
-          setFen(afterOpponent);
+          appendPosition(afterOpponent);
         }
-      }, 350);
+        setPendingOpponent(false);
+      }, OPPONENT_MOVE_DELAY_MS);
     }
   };
 
   const submitUci = (uci: string) => {
-    if (done || attempt.isPending) {
+    if (done || attempt.isPending || pendingOpponent || viewingPast) {
       return;
     }
     const nextMoves = [...userMoves, uci];
@@ -268,11 +453,11 @@ export function DrillsPage() {
   };
 
   const playMove = (from: string, to: string) => {
-    if (done || attempt.isPending) {
+    if (done || attempt.isPending || pendingOpponent || viewingPast) {
       return false;
     }
     try {
-      const board = new Chess(boardFen);
+      const board = new Chess(liveFen);
       const move = board.move({ from, to, promotion: "q" });
       submitUci(`${move.from}${move.to}${move.promotion ?? ""}`);
       return true;
@@ -283,8 +468,15 @@ export function DrillsPage() {
 
   const onMoveInput = (event: FormEvent) => {
     event.preventDefault();
-    const uci = moveInput.trim().toLowerCase();
-    if (uci.length < 4) {
+    if (done || attempt.isPending || pendingOpponent || viewingPast) {
+      return;
+    }
+    if (!moveInput.trim()) {
+      return;
+    }
+    const uci = parseMoveInput(liveFen, moveInput);
+    if (!uci) {
+      setFeedback({ correct: false, text: "That move is not legal in this position." });
       return;
     }
     submitUci(uci);
@@ -316,6 +508,10 @@ export function DrillsPage() {
           setDone(true);
           setSolution(result.solution_pv ?? null);
           setFeedback({ correct: false, text: result.feedback });
+          const line = result.solution_pv ?? [];
+          if (line.length) {
+            setMoveHistory({ fens: linePositions(scenario.fen, line), index: 0 });
+          }
         },
       },
     );
@@ -347,15 +543,48 @@ export function DrillsPage() {
           <Board
             fen={boardFen}
             orientation={orientation}
-            interactive={!done && !attempt.isPending}
+            interactive={!done && !attempt.isPending && !pendingOpponent && !viewingPast}
+            animationDuration={OPPONENT_MOVE_ANIMATION_MS}
             onMove={playMove}
+            onFlip={() => setFlipped((value) => !value)}
             label="Drill board"
           />
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+            <button
+              type="button"
+              className="btn-secondary px-2 py-1 text-xs"
+              onClick={stepBack}
+              disabled={moveHistory.index <= 0}
+              aria-label="Previous move"
+            >
+              ← Back
+            </button>
+            <span className="chip" aria-live="polite">
+              Move {moveHistory.index}/{moveCount}
+            </span>
+            <button
+              type="button"
+              className="btn-secondary px-2 py-1 text-xs"
+              onClick={stepForward}
+              disabled={!viewingPast}
+              aria-label="Next move"
+            >
+              Forward →
+            </button>
+            {viewingPast ? (
+              <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={goLive}>
+                Live position
+              </button>
+            ) : null}
+          </div>
+          {pendingOpponent ? (
+            <p className="mt-2 text-center text-xs text-ink-muted">Opponent is moving…</p>
+          ) : null}
         </section>
 
         <aside className="space-y-4">
           <div className="card">
-            <h2 ref={promptRef} tabIndex={-1} className="text-sm font-semibold outline-none">
+            <h2 className="text-sm font-semibold">
               {scenario.scenario_type === "opening_repair"
                 ? "Find the theory move"
                 : "Find the best move"}
@@ -364,22 +593,27 @@ export function DrillsPage() {
               {scenario.scenario_type === "opening_repair"
                 ? "Recall the opening plan and play the move that keeps it on track."
                 : `Goal: ${scenario.goal.replaceAll("_", " ")}.`}{" "}
-              Drag a piece or type a move.
+              Drag a piece or type a move (UCI like e2e4, or SAN like Nf3).
             </p>
 
             <form className="mt-3 flex gap-2" onSubmit={onMoveInput}>
               <label htmlFor="move-input" className="sr-only">
-                Move in UCI notation
+                Move in UCI or SAN notation
               </label>
               <input
+                ref={moveInputRef}
                 id="move-input"
                 value={moveInput}
                 onChange={(event) => setMoveInput(event.target.value)}
-                placeholder="e2e4"
+                placeholder="e2e4 or Nf3"
                 className="w-full rounded-lg border border-white/15 bg-surface px-3 py-2 text-sm"
-                disabled={done}
+                disabled={done || pendingOpponent || viewingPast}
               />
-              <button type="submit" className="btn-primary" disabled={done || attempt.isPending}>
+              <button
+                type="submit"
+                className="btn-primary"
+                disabled={done || attempt.isPending || pendingOpponent || viewingPast}
+              >
                 Play
               </button>
             </form>
@@ -431,11 +665,12 @@ export function DrillsPage() {
           {done ? (
             <div className="card">
               <h2 className="text-sm font-semibold">Solution</h2>
-              <ol className="mt-2 list-inside list-decimal text-sm">
-                {(solution ? uciToSanLine(scenario.fen, solution) : []).map((san, moveIndex) => (
-                  <li key={`${san}-${moveIndex}`}>{san}</li>
-                ))}
-              </ol>
+              <p className="mt-2 font-mono text-sm">
+                {solution ? formatSolutionLine(scenario.fen, solution) : ""}
+              </p>
+              <p className="mt-1 text-[11px] text-ink-muted">
+                Use ← / → or the buttons under the board to step through the moves.
+              </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {scenario.source_game_id && scenario.source_ply ? (
                   <Link
@@ -466,7 +701,10 @@ export function DrillsPage() {
             <p>
               Solved {stats.solved} · attempts {stats.attempts} · hints {stats.hints}
             </p>
-            <p className="mt-1">Keyboard: type a UCI move and press Enter.</p>
+            <p className="mt-1">
+              Keyboard: type a UCI or SAN move and press Enter. Use ← / → to step through played
+              moves.
+            </p>
           </div>
         </aside>
       </div>

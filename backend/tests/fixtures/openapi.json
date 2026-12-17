@@ -1150,12 +1150,17 @@
             },
             "title": "Theme Tags",
             "type": "array"
+          },
+          "user_color": {
+            "title": "User Color",
+            "type": "string"
           }
         },
         "required": [
           "id",
           "fen",
           "side_to_move",
+          "user_color",
           "scenario_type",
           "goal",
           "theme_tags",

@@ -11,7 +11,7 @@ import json
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db.models import Job
@@ -73,6 +73,7 @@ def claim_next(session: Session, worker_id: str) -> Job | None:
         return None
     job.status = "running"
     job.started_at = datetime.now(UTC)
+    job.heartbeat_at = job.started_at
     job.locked_by = worker_id
     job.attempts += 1
     job.stage = "starting"
@@ -86,10 +87,17 @@ def update_progress(session: Session, job_id: int, stage: str, progress: float) 
         return
     job.stage = stage
     job.progress = max(0.0, min(1.0, float(progress)))
+    job.heartbeat_at = datetime.now(UTC)
     session.flush()
 
 
-def complete(session: Session, job_id: int, warnings: list[str] | None = None) -> None:
+def complete(
+    session: Session,
+    job_id: int,
+    warnings: list[str] | None = None,
+    *,
+    timings: dict[str, Any] | None = None,
+) -> None:
     job = session.get(Job, job_id)
     if job is None:
         return
@@ -99,10 +107,18 @@ def complete(session: Session, job_id: int, warnings: list[str] | None = None) -
     job.finished_at = datetime.now(UTC)
     job.locked_by = None
     job.error = json.dumps(warnings) if warnings else None
+    if timings is not None:
+        job.timings = timings
     session.flush()
 
 
-def fail(session: Session, job_id: int, error: str) -> None:
+def fail(
+    session: Session,
+    job_id: int,
+    error: str,
+    *,
+    timings: dict[str, Any] | None = None,
+) -> None:
     job = session.get(Job, job_id)
     if job is None:
         return
@@ -110,17 +126,25 @@ def fail(session: Session, job_id: int, error: str) -> None:
     job.error = error[:4000]
     job.finished_at = datetime.now(UTC)
     job.locked_by = None
+    if timings is not None:
+        job.timings = timings
     session.flush()
 
 
 def requeue_stale(session: Session, timeout_s: int, max_attempts: int = 3) -> int:
-    """Requeue running jobs whose worker disappeared; fail after max attempts."""
+    """Requeue running jobs whose worker stopped reporting progress.
+
+    ``timeout_s`` is measured from the last heartbeat (falling back to
+    ``started_at`` for rows created before heartbeats existed), so a long job
+    that keeps advancing is never mistaken for a dead worker.
+    """
 
     cutoff = datetime.now(UTC) - timedelta(seconds=timeout_s)
+    last_seen = func.coalesce(Job.heartbeat_at, Job.started_at)
     stale = list(
         session.scalars(
             select(Job)
-            .where(Job.status == "running", Job.started_at.is_not(None), Job.started_at < cutoff)
+            .where(Job.status == "running", Job.started_at.is_not(None), last_seen < cutoff)
             .with_for_update(skip_locked=True)
         )
     )
@@ -134,6 +158,7 @@ def requeue_stale(session: Session, timeout_s: int, max_attempts: int = 3) -> in
             job.status = "queued"
             job.stage = "requeued"
             job.started_at = None
+            job.heartbeat_at = None
             job.locked_by = None
     if stale:
         session.flush()

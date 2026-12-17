@@ -16,6 +16,7 @@ from pydantic import BaseModel, Field
 
 from app.core.config import settings
 from app.core.errors import RateLimited, UserNotFound
+from app.core.timing import incr, timed
 
 logger = logging.getLogger(__name__)
 
@@ -99,8 +100,10 @@ class ChessComClient:
         headers = {"If-None-Match": etag} if etag else {}
         last_exc: Exception | None = None
         for attempt in range(self.max_retries + 1):
+            incr("chesscom.requests")
             async with self._host_lock:  # Chess.com asks for no parallel hammering
-                response = await self._client.get(path, headers=headers)
+                with timed("chesscom.request"):
+                    response = await self._client.get(path, headers=headers)
             if response.status_code == 304:
                 return _RawResponse(304, None, response.headers.get("ETag") or etag)
             if response.status_code == 404:
@@ -117,6 +120,7 @@ class ChessComClient:
                     if response.status_code == 429:
                         raise RateLimited("Chess.com rate limit exceeded")
                     response.raise_for_status()
+                incr("chesscom.retries")
                 await asyncio.sleep(delay)
                 continue
             response.raise_for_status()

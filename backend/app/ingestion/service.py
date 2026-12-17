@@ -11,6 +11,7 @@ from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.chess_utils import fen_key  # noqa: F401
+from app.core.timing import incr, timed
 from app.db.models import ArchiveCache, Move
 from app.db.repositories import get_or_create_user, upsert_game
 from app.ingestion.chesscom_client import ChessComClient, ChessComGame
@@ -54,7 +55,8 @@ async def ingest_recent(
     client = client or ChessComClient()
     result = IngestResult()
     try:
-        archives = await client.list_archives(username)
+        with timed("ingest.list_archives"):
+            archives = await client.list_archives(username)
         user = get_or_create_user(session, username)
         session.flush()
         wanted_classes = {c.lower() for c in time_classes} if time_classes else None
@@ -73,11 +75,14 @@ async def ingest_recent(
                 continue
             year, month = parsed
             result.months_scanned += 1
+            incr("ingest.months_scanned")
             cache = _get_archive_cache(session, user.id, archive_url)
             cached_etag = cache.etag if cache is not None and cache.complete and use_etag else None
-            month_resp = await client.get_month(username, year, month, etag=cached_etag)
+            with timed("ingest.fetch_month"):
+                month_resp = await client.get_month(username, year, month, etag=cached_etag)
             if month_resp.not_modified:
                 result.not_modified_months += 1
+                incr("ingest.not_modified_months")
                 _store_etag(
                     session,
                     user.id,
@@ -96,7 +101,8 @@ async def ingest_recent(
                     complete = False
                     break
                 result.games_fetched += 1
-                await _ingest_one(session, user.id, username, game, result)
+                with timed("ingest.game"):
+                    await _ingest_one(session, user.id, username, game, result)
             _store_etag(
                 session,
                 user.id,
@@ -109,6 +115,10 @@ async def ingest_recent(
 
         user.last_synced_at = datetime.now(UTC)
         session.flush()
+        incr("ingest.games_fetched", result.games_fetched)
+        incr("ingest.new_games", len(result.new_game_ids))
+        incr("ingest.skipped", result.skipped)
+        incr("ingest.errors", len(result.errors))
         return result
     finally:
         if own_client:
@@ -123,7 +133,8 @@ async def _ingest_one(
     result: IngestResult,
 ) -> None:
     try:
-        parsed = parse_game(game, username)
+        with timed("ingest.parse_game"):
+            parsed = parse_game(game, username)
     except SkipGame as exc:
         result.skipped += 1
         result.skip_reasons[exc.reason] = result.skip_reasons.get(exc.reason, 0) + 1
@@ -138,12 +149,15 @@ async def _ingest_one(
         result.skip_reasons["too_short"] = result.skip_reasons.get("too_short", 0) + 1
         return
 
-    game_row, created = upsert_game(session, user_id, _game_values(parsed))
-    has_moves = session.scalar(
-        select(func.count()).select_from(Move).where(Move.game_id == game_row.id)
-    )
+    with timed("ingest.upsert_game"):
+        game_row, created = upsert_game(session, user_id, _game_values(parsed))
+    with timed("ingest.check_moves"):
+        has_moves = session.scalar(
+            select(func.count()).select_from(Move).where(Move.game_id == game_row.id)
+        )
     if created or not has_moves:
-        _insert_moves(session, game_row.id, parsed)
+        with timed("ingest.insert_moves"):
+            _insert_moves(session, game_row.id, parsed)
     if created:
         result.new_game_ids.append(game_row.id)
 

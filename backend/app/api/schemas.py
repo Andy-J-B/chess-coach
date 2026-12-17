@@ -120,6 +120,8 @@ class ScenarioPublic(BaseModel):
     id: int
     fen: str
     side_to_move: Color
+    """Colour the owning player had in the source game; use this for board orientation."""
+    user_color: Color
     scenario_type: ScenarioType
     goal: ScenarioGoal
     theme_tags: list[str]

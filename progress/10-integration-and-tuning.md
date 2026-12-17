@@ -39,7 +39,7 @@ route.
   statistical validation of scoring or drill quality.
 - The demo seed still uses curated skills/weaknesses/scenarios; a real sync
   replaces computed rows but leaves curated scenarios.
-- The LLM path is tested with fakes; no live Anthropic call is part of CI.
+- The LLM path is tested with fakes; no live OpenRouter call is part of CI.
 - The in-process rate limiters (sync and coach) are per-process, not shared
   across workers.
 

@@ -7,7 +7,15 @@ import pytest
 from app.coach.service import _CALLS, TEMPLATE_MODEL, RateLimiter, explain_move, explain_profile
 from app.core.config import settings
 from app.core.errors import ValidationFailed
-from app.db.models import Game, Move, MoveTag, SkillScore, WeaknessProfile
+from app.db.models import (
+    CoachExplanationRow,
+    Game,
+    Move,
+    MoveTag,
+    SkillScore,
+    WeaknessProfile,
+)
+from sqlalchemy import select
 
 START = chess.Board().fen()
 VALID_MOVE = {
@@ -34,6 +42,9 @@ VALID_PROFILE = {
 
 
 class FakeClient:
+    provider = "fake"
+    model = "fake-model"
+
     def __init__(self, *responses: str) -> None:
         self.responses = list(responses)
         self.calls = 0
@@ -44,11 +55,21 @@ class FakeClient:
         return self.responses[index]
 
 
+class OtherProviderClient(FakeClient):
+    provider = "other"
+
+
 @pytest.fixture(autouse=True)
 def _clear_rate_limit():
     _CALLS.clear()
     yield
     _CALLS.clear()
+
+
+@pytest.fixture(autouse=True)
+def _no_live_llm_keys(monkeypatch):
+    monkeypatch.setattr(settings, "openrouter_api_key", None)
+    monkeypatch.setattr(settings, "anthropic_api_key", None)
 
 
 def _game(db, user) -> Game:
@@ -158,11 +179,30 @@ def test_valid_llm_output_is_used_and_cached(db, user):
     assert first.cached is False
     assert first.headline == "e4 was a blunder"
     assert client.calls == 1
+    row = db.scalar(select(CoachExplanationRow))
+    assert row is not None
+    assert row.provider == "fake"
+    assert row.model == "fake-model"
 
     second = explain_move(db, move, client=client)
     assert second.cached is True
     assert second.used_fallback is False
     assert client.calls == 1
+
+
+def test_cache_key_separates_providers_with_the_same_model(db, user):
+    game = _game(db, user)
+    move = _move(db, game)
+    first_client = FakeClient(json.dumps(VALID_MOVE))
+    second_client = OtherProviderClient(json.dumps(VALID_MOVE))
+
+    first = explain_move(db, move, client=first_client)
+    second = explain_move(db, move, client=second_client)
+
+    assert first.cached is False
+    assert second.cached is False
+    assert first_client.calls == 1
+    assert second_client.calls == 1
 
 
 def test_invalid_llm_output_is_retried_then_replaced_by_fallback(db, user):
@@ -233,11 +273,10 @@ def test_template_fallback_is_cached_under_template_model(db, user, monkeypatch)
     move = _move(db, game)
 
     explain_move(db, move)
-    from app.db.models import CoachExplanationRow
-    from sqlalchemy import select
 
     row = db.scalar(select(CoachExplanationRow))
     assert row is not None
+    assert row.provider == "template"
     assert row.model == TEMPLATE_MODEL
 
 

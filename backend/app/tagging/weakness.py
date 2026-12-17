@@ -10,6 +10,7 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import settings
+from app.core.timing import incr
 from app.core.types import WeaknessItem
 from app.db.models import Game, GameStats, Move, WeaknessProfile
 from app.tagging.detectors import DETECTORS
@@ -72,6 +73,7 @@ def run(session: Session, user_id: int, game_ids: list[int]) -> None:
         scopes.extend(sorted(c for c in classes if c in {"bullet", "blitz", "rapid", "daily"}))
     for scope in dict.fromkeys(scopes):
         recompute_and_persist(session, user_id, scope=scope, window_games=100)
+        incr("weakness.scopes")
 
 
 def persist_profile(

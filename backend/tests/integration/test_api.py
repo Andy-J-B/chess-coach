@@ -390,7 +390,7 @@ async def test_mistake_review_returns_navigable_positions(api) -> None:
 async def test_scenario_flow_does_not_leak_solutions(api) -> None:
     client, factory = api
     user = _seed_user(factory)
-    game = _seed_game(factory, user.id, "scenario-game")
+    game = _seed_game(factory, user.id, "scenario-game", user_color="black")
     with factory() as session:
         scenario = Scenario(
             user_id=user.id,
@@ -418,10 +418,13 @@ async def test_scenario_flow_does_not_leak_solutions(api) -> None:
     assert "accepted_moves" not in public
     assert "solution_pv_uci" not in public
     assert public["hint_levels"] == 2
+    assert public["side_to_move"] == "white"
+    assert public["user_color"] == "black"
 
     detail = await client.get(f"/api/scenarios/{scenario_id}")
     assert detail.status_code == 200
     assert "solution_pv_uci" not in detail.json()
+    assert detail.json()["user_color"] == "black"
 
     hint = await client.get(f"/api/scenarios/{scenario_id}/hint?level=2")
     assert hint.status_code == 200

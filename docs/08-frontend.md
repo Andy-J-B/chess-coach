@@ -35,7 +35,7 @@ Note: `chessground` is a valid alternative board library; stay with `react-chess
 - Show server-provided facts only: no new evaluation and no claim that alternative moves are accepted.
 
 ### `/games/:id` Game Review
-- Left: `Board` component (orientation = user color), move navigation (keyboard ←/→/Home/End), highlight last move, optional engine best-move arrow (green) and played-move arrow (red) for selected mistake.
+- Left: `Board` component (orientation = user color, with a "Flip board" control), move navigation (keyboard ←/→/Home/End), highlight last move, optional engine best-move arrow (green) and played-move arrow (red) for selected mistake, and player annotations (right-drag to draw arrows, right-click a square to highlight; annotations clear when the position changes).
 - Right: move list in SAN pairs with classification icons/colors (blunder ??, mistake ?, inaccuracy ?!), tags as chips, clock/time spent column.
 - Below: **eval graph** (win% over plies, user POV) with markers on blunders; clicking jumps to ply. Phase bands shaded.
 - **Coach panel**: when a mistake move is selected, fetch `GET /moves/{id}/explanation`; show headline, what happened, better line (clicking SAN plays the line on a *preview board* without altering main state), lesson, and "Drill this position" if a scenario exists (match by source move).
@@ -45,13 +45,14 @@ Note: `chessground` is a valid alternative board library; stay with `react-chess
 ### `/u/:username/drills` Drill Player
 - Fetch `GET /scenarios/queue`; show one at a time: theme label (no spoilers beyond hint tag), difficulty, progress `3/10`. `?scenario=<id>` opens that exact scenario.
 - After solving, link back to the source game position (`?ply=N`) and, when the scenario is tagged, to the matching weakness review.
-- Interactive board: user drags a legal move (validated by `chess.js`) → `POST /attempts {moves_uci}`. Response drives UI: wrong → shake + feedback + retry (max 3 then offer reveal); correct → show feedback; if `next_opponent_move` returned, animate it and await user's next move; when `done` → show full solution line and "Next".
+- Interactive board oriented to the player's colour from the source game (`user_color` on the scenario, falling back to `side_to_move`): user drags a legal move (validated by `chess.js`) → `POST /attempts {moves_uci}`. The move input is focused on load and accepts UCI (`e2e4`) or SAN (`Nf3`, `O-O`) followed by Enter. Response drives UI: wrong → shake + feedback + retry (max 3 then offer reveal); correct → show feedback; if `next_opponent_move` returned, pause ~1s with a slow slide animation and block input until the reply lands, then await the user's next move; when `done` → show full solution line and "Next". Use the Back/Forward buttons or keyboard ←/→ (Home/End) to step through the played moves; stepping into the past disables input until you return to the live position.
 - Hint button → `GET /hint?level=1` then `2`; track hints used.
 - Keyboard accessible; touch support (tap-to-move option for mobile).
 - Session summary screen: solved %, time per puzzle, themes missed.
 
 ### Shared components
-`Board` (wraps react-chessboard; props: fen, orientation, arrows, onMove, interactive), `EvalBar`, `EvalGraph`, `MoveList`, `ClassificationBadge`, `TagChip`, `SkillRadar`, `WeaknessCard`, `ProgressStepper`, `ErrorBanner`, `ConfidenceBadge`.
+`Board` (wraps react-chessboard; props: fen, orientation, arrows, onMove, interactive, onFlip), `EvalBar`, `EvalGraph`, `MoveList`, `ClassificationBadge`, `TagChip`, `SkillRadar`, `WeaknessCard`, `ProgressStepper`, `ErrorBanner`, `ConfidenceBadge`.
+Both board pages expose a "Flip board" control (`onFlip`) that toggles the viewing side; the flip resets when a new game or drill loads. Right-click drag draws arrows and right-click toggles a square highlight; both annotations reset when the FEN changes.
 
 ## UX / quality requirements
 - Responsive (≥ 360 px wide); board scales to container; no horizontal scroll.

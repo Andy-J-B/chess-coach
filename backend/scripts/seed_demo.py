@@ -1,7 +1,9 @@
 """Seed a realistic demo user.
 
 Idempotent: removes and recreates the `demo` user. Uses synthetic evaluations so
-frontend development and demos do not require Stockfish or network access.
+frontend development and demos do not require network access. When Stockfish is
+available it is used to pick the demo drill solutions and best-move hints;
+otherwise a deterministic legal alternative is used as a fallback.
 
 Usage: `python -m scripts.seed_demo`
 """
@@ -10,8 +12,10 @@ from __future__ import annotations
 
 import math
 from datetime import UTC, datetime, timedelta
+from typing import Any
 
 import chess
+from app.analysis.engine_pool import EnginePool
 from app.core.config import settings
 from app.core.types import ScenarioGoal, ScenarioType
 from app.core.winprob import move_accuracy, win_pct
@@ -26,6 +30,7 @@ from app.db.models import (
     WeaknessProfile,
 )
 from app.db.session import session_scope
+from app.scenarios.validator import MOTIF_HINTS
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -226,6 +231,9 @@ def _build_moves(board: chess.Board, line: list[str], user_color: str, game_idx:
         move = _legal_san(board, san)
         before = board.fen()
         uci = move.uci()
+        # Best-move alternatives belong to the position before the user's move.
+        # Collecting them after pushing picks the opponent's legal moves instead.
+        legal_alternatives = [m.uci() for m in board.legal_moves if m.uci() != uci]
         board.push(move)
         color = "white" if ply % 2 == 1 else "black"
         is_user = color == user_color
@@ -246,13 +254,12 @@ def _build_moves(board: chess.Board, line: list[str], user_color: str, game_idx:
         classification = "best" if is_user and win_loss < 2 else "good"
         if is_user and BLUNDER_AT.get(game_idx) == ply:
             classification = "blunder"
-            legal = [m.uci() for m in board.legal_moves if m.uci() != uci]
-            best_uci = legal[0] if legal else uci
+            best_uci = legal_alternatives[0] if legal_alternatives else uci
             win_loss = max(win_loss, 28.0)
             win_after = win_before - win_loss
         elif is_user and MISSED_AT.get(game_idx) == ply:
             classification = "mistake"
-            best_uci = next(m.uci() for m in board.legal_moves if m.uci() != uci)
+            best_uci = legal_alternatives[0] if legal_alternatives else uci
             win_loss = max(win_loss, 16.0)
 
         moves.append(
@@ -285,6 +292,42 @@ def _build_moves(board: chess.Board, line: list[str], user_color: str, game_idx:
     return moves
 
 
+def _replay_pv(fen: str, pv: list[str]) -> list[str]:
+    board = chess.Board(fen)
+    out: list[str] = []
+    for uci in pv[: settings.analysis.scenario_solution_max_plies]:
+        try:
+            move = chess.Move.from_uci(uci)
+        except ValueError:
+            break
+        if move not in board.legal_moves:
+            break
+        out.append(uci)
+        board.push(move)
+    return out
+
+
+def _engine_pv(
+    engine: Any | None,
+    fen: str,
+    *,
+    cache: dict[str, list[str] | None],
+) -> list[str] | None:
+    if engine is None:
+        return None
+    if fen in cache:
+        return cache[fen]
+    depth = settings.analysis.depth + settings.analysis.scenario_validation_extra_depth
+    try:
+        lines = engine.analyse(fen, depth, 3)
+    except Exception:
+        cache[fen] = None
+        return None
+    pv = _replay_pv(fen, lines[0].pv_uci) if lines and lines[0].pv_uci else []
+    cache[fen] = pv or None
+    return cache[fen]
+
+
 def _scenario(
     user_id: int,
     game: Game,
@@ -292,6 +335,9 @@ def _scenario(
     scenario_type: ScenarioType,
     goal: ScenarioGoal,
     idx: int,
+    *,
+    engine: Any | None = None,
+    pv_cache: dict[str, list[str] | None] | None = None,
 ) -> Scenario:
     board = chess.Board(move.fen_before)
     best = move.best_uci or move.uci
@@ -301,6 +347,19 @@ def _scenario(
         b.push_uci(best)
         if b.legal_moves:
             pv.append(next(iter(b.legal_moves)).uci())
+
+    engine_pv = _engine_pv(engine, move.fen_before, cache=pv_cache if pv_cache is not None else {})
+    if engine_pv:
+        best = engine_pv[0]
+        pv = engine_pv
+    # Keep the source move's stored best line in step with the drill.
+    move.best_uci = best
+    move.best_pv_uci = pv[: settings.analysis.scenario_solution_max_plies]
+
+    motif = "fork" if scenario_type == "missed_tactic" else "hanging_piece"
+    best_move = chess.Move.from_uci(best)
+    piece = board.piece_at(best_move.from_square)
+    piece_name = chess.piece_name(piece.piece_type) if piece is not None else "piece"
     return Scenario(
         user_id=user_id,
         fen=move.fen_before,
@@ -310,18 +369,24 @@ def _scenario(
         goal=goal.value,
         accepted_moves=[best],
         solution_pv_uci=pv,
-        theme_tags=["fork"] if scenario_type == "missed_tactic" else ["hanging_piece"],
+        theme_tags=[motif],
         difficulty=2 + idx % 3,
         source_game_id=game.id,
         source_ply=move.ply,
         hint={
-            "level1": "Look for a forcing move that wins material.",
-            "level2": f"Start from {chess.square_name(chess.Move.from_uci(best).from_square)}.",
+            "level1": MOTIF_HINTS[motif],
+            "level2": f"Move the {piece_name} from {chess.square_name(best_move.from_square)}.",
         },
     )
 
 
-def seed(session: Session, username: str = DEMO_USERNAME) -> User:
+def seed(
+    session: Session,
+    username: str = DEMO_USERNAME,
+    *,
+    engine: Any | None = None,
+    use_engine: bool = True,
+) -> User:
     existing = session.scalar(select(User).where(User.chesscom_username == username))
     if existing is not None:
         session.execute(delete(User).where(User.id == existing.id))
@@ -421,15 +486,29 @@ def seed(session: Session, username: str = DEMO_USERNAME) -> User:
 
     session.flush()
 
-    scenario_sources: list[tuple[Game, Move, ScenarioType, ScenarioGoal]] = []
-    for g, m in blunder_moves[:3]:
-        scenario_sources.append((g, m, "blunder_fix", ScenarioGoal.FIND_BEST_MOVE))
-    for g, m in missed_moves[:3]:
-        scenario_sources.append((g, m, "missed_tactic", ScenarioGoal.WIN_MATERIAL))
-    for g, m in blunder_moves[:2]:
-        scenario_sources.append((g, m, "recurring_motif", ScenarioGoal.FIND_BEST_MOVE))
-    for idx, (g, m, st, goal) in enumerate(scenario_sources[:8]):
-        session.add(_scenario(user.id, g, m, st, goal, idx))
+    own_engine = False
+    if engine is None and use_engine:
+        try:
+            candidate = EnginePool()
+            _ = candidate.version  # raise early when Stockfish is not installed
+            engine = candidate
+            own_engine = True
+        except Exception:
+            engine = None
+    pv_cache: dict[str, list[str] | None] = {}
+    try:
+        scenario_sources: list[tuple[Game, Move, ScenarioType, ScenarioGoal]] = []
+        for g, m in blunder_moves[:3]:
+            scenario_sources.append((g, m, "blunder_fix", ScenarioGoal.FIND_BEST_MOVE))
+        for g, m in missed_moves[:3]:
+            scenario_sources.append((g, m, "missed_tactic", ScenarioGoal.WIN_MATERIAL))
+        for g, m in blunder_moves[:2]:
+            scenario_sources.append((g, m, "recurring_motif", ScenarioGoal.FIND_BEST_MOVE))
+        for idx, (g, m, st, goal) in enumerate(scenario_sources[:8]):
+            session.add(_scenario(user.id, g, m, st, goal, idx, engine=engine, pv_cache=pv_cache))
+    finally:
+        if own_engine and engine is not None:
+            engine.close()
 
     # Weakness examples point at real move ids.
     examples = [m.id for _, m in (blunder_moves + missed_moves)][:10]

@@ -6,6 +6,7 @@ variables are read case-insensitively from the process environment / `.env`.
 
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 
@@ -15,6 +16,18 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
 
 
+def _default_pool_size() -> int:
+    """Parallel Stockfish processes: half the cores, capped at 4.
+
+    Each engine is single-threaded (multi-threaded search is non-deterministic),
+    so throughput comes from running several engines side by side. A pool of 4
+    measured ~3.6x the throughput of 2 on an M1 Pro; larger pools oversubscribe
+    the efficiency cores and stop helping.
+    """
+
+    return max(1, min(4, (os.cpu_count() or 2) // 2))
+
+
 class AnalysisConfig(BaseModel):
     """Deterministic analysis knobs (win% thresholds are mover POV)."""
 
@@ -22,7 +35,7 @@ class AnalysisConfig(BaseModel):
     multipv: int = 2
     threads: int = 1
     hash_mb: int = 128
-    pool_size: int = 2
+    pool_size: int = _default_pool_size()
     allow_deeper_cache: bool = False
 
     # Classification by win% loss, docs/00 §4.
@@ -75,7 +88,7 @@ class Settings(BaseSettings):
     engine_depth: int = 16
     engine_threads: int = 1
     engine_hash_mb: int = 128
-    engine_pool_size: int = 2
+    engine_pool_size: int = _default_pool_size()
 
     chesscom_user_agent: str = (
         "chess-helper/0.1 (https://github.com/Andy-J-B/chess-coach; contact@example.com)"
@@ -84,8 +97,15 @@ class Settings(BaseSettings):
     chesscom_timeout_s: float = 20.0
     chesscom_max_retries: int = 4
 
+    openrouter_api_key: str | None = None
+    openrouter_base_url: str = "https://openrouter.ai/api/v1"
+    openrouter_site_url: str | None = None
+    openrouter_app_name: str = "chess-helper"
+
+    # Backwards-compatible Anthropic settings. OpenRouter is preferred when both
+    # keys are present; see app/coach/client.py.
     anthropic_api_key: str | None = None
-    coach_model: str = "claude-3-5-sonnet-latest"
+    coach_model: str = "anthropic/claude-haiku-5.5"
     coach_max_calls_per_hour: int = 30
 
     frontend_origin: str = "http://localhost:5173"
@@ -97,6 +117,9 @@ class Settings(BaseSettings):
     job_stale_timeout_s: int = 300
     job_max_attempts: int = 3
     sync_rate_limit_per_hour: int = 5
+    # Cap analysis per sync so a failed run cannot leave an unbounded backlog.
+    # Newest games are analysed first; the rest drain on later syncs. 0 = no cap.
+    sync_max_analysis_games: int = 100
 
     @property
     def analysis(self) -> AnalysisConfig:
@@ -118,7 +141,7 @@ class Settings(BaseSettings):
 
     @property
     def llm_enabled(self) -> bool:
-        return bool(self.anthropic_api_key)
+        return bool(self.openrouter_api_key or self.anthropic_api_key)
 
 
 @lru_cache(maxsize=1)

@@ -26,7 +26,7 @@ Chess Helper ingests a user's recent Chess.com games, analyzes them deterministi
 | Chess | `python-chess`, Stockfish 16+ binary (UCI) |
 | DB | PostgreSQL 16 (also used as eval cache and job queue; **no Redis in MVP**) |
 | Jobs | DB-backed queue (`jobs` table, `SELECT ... FOR UPDATE SKIP LOCKED`), one or more worker processes |
-| LLM | Configurable provider (`anthropic`, `google`, `openai`, `openai_compatible`); model from `LLM_MODEL` (`COACH_MODEL` remains a compatibility alias). See plan 13 |
+| LLM | OpenRouter via its OpenAI-compatible Chat Completions API (`OPENROUTER_API_KEY`, `COACH_MODEL` as an OpenRouter slug). `ANTHROPIC_API_KEY` remains a compatibility fallback; see plan 13 |
 | Frontend | React 18 + Vite + TypeScript, `react-chessboard`, `chess.js`, TanStack Query, Recharts |
 | Tooling | `uv` or `pip-tools`, `ruff`, `mypy`, `pytest`, `vitest`, Docker Compose |
 
@@ -119,14 +119,14 @@ scenario_attempts(id, scenario_id FK, user_id FK, attempted_at, moves_uci JSONB,
                   correct BOOL, time_ms INT, box INT /* Leitner box after attempt */, due_at)
 
 coach_explanations(id, cache_key TEXT UNIQUE, subject_type TEXT, subject_id INT,
-                   facts JSONB, prompt_version TEXT, model TEXT, text JSONB, validated BOOL,
-                   used_fallback BOOL, created_at)
+                   facts JSONB, prompt_version TEXT, provider TEXT, model TEXT, text JSONB,
+                   validated BOOL, used_fallback BOOL, created_at)
 
 archive_cache(id, user_id FK, archive_url TEXT, etag TEXT, fetched_at, UNIQUE(user_id, archive_url))
 
 jobs(id, user_id FK NULL, kind TEXT, payload JSONB, status TEXT /* queued|running|done|failed */,
-     progress REAL, stage TEXT NULL, error TEXT NULL, attempts INT, created_at, started_at, finished_at,
-     locked_by TEXT NULL)
+     progress REAL, stage TEXT NULL, error TEXT NULL, timings JSONB NULL, attempts INT,
+     created_at, started_at, heartbeat_at NULL, finished_at, locked_by TEXT NULL)
 ```
 
 ### 5.1 Planned schema additions (plans 11–14)
@@ -144,8 +144,6 @@ user_sync_state(user_id PK FK users.id, job_id FK jobs.id NULL, status TEXT, sta
                 message TEXT NULL, progress REAL, started_at, finished_at, last_success_at,
                 last_error TEXT NULL, new_games_last_sync INT, focus TEXT NULL,
                 target_games INT NULL, history_complete BOOL, coverage JSONB NULL)
-
-coach_explanations.provider TEXT NOT NULL DEFAULT 'legacy'   -- plan 13
 
 scenarios.facts JSONB NULL                                   -- plan 14
 ```

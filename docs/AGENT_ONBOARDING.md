@@ -33,7 +33,7 @@ backend/                  Python 3.12, FastAPI, SQLAlchemy 2, Stockfish
   app/auth/               accounts, sessions, password hashing (planned, plan 11)
   app/jobs/               DB-backed job queue, worker, sync pipeline
   app/api/                FastAPI routers, schemas, fallbacks
-  alembic/                migrations (0001–0002 now; 0003–0006 planned)
+  alembic/                migrations (0001–0005 now; 0006–0008 planned)
   scripts/                seed_demo, build_scoring_baselines, update_openapi_snapshot
   tests/                  unit + integration + engine tests, fixtures
 frontend/                 React 18 + Vite + TypeScript
@@ -81,7 +81,7 @@ Key environment variables (see `.env.example`):
 |---|---|
 | `DATABASE_URL` | SQLAlchemy URL; default points at Compose Postgres on 5433 |
 | `STOCKFISH_PATH` / `ENGINE_*` | engine binary, depth, threads, hash, pool size |
-| `LLM_PROVIDER` / `LLM_API_KEY` / `LLM_MODEL` | coach LLM provider (plan 13); empty key means template fallback. `ANTHROPIC_API_KEY` / `COACH_MODEL` remain compatibility aliases |
+| `OPENROUTER_API_KEY` / `COACH_MODEL` | coach LLM via OpenRouter (plan 13); empty key means template fallback. `COACH_MODEL` must be an OpenRouter slug such as `anthropic/claude-haiku-5.5`. `ANTHROPIC_API_KEY` remains a compatibility fallback |
 | `CHESSCOM_USER_AGENT` | required descriptive User-Agent for Chess.com |
 | `VITE_API_URL` / `VITE_USE_MOCKS` | frontend API base and MSW mock mode |
 
@@ -118,7 +118,7 @@ The implementation follows the build order in `docs/00`:
 | D | integration/tuning | e2e test, CI, bundle split | `progress/10-integration-and-tuning.md` |
 | 11 | accounts/auth/sessions | `app/auth` (planned), `accounts`, `user_sessions` | `docs/11-accounts-and-auth.md` |
 | 12 | incremental sync/coverage/focus | `app/ingestion`, `app/jobs`, sync status API | `docs/12-sync-lifecycle-and-coverage.md` |
-| 13 | configurable LLM providers | `app/coach/providers` (planned) | `docs/13-llm-provider-abstraction.md` |
+| 13 | OpenRouter coach provider (other providers planned) | `app/coach/client.py` | `docs/13-llm-provider-abstraction.md`, `progress/13-openrouter-provider.md` |
 | 14 | drill feedback/"why" explanations | `app/scenarios`, `DrillsPage` | `docs/14-drill-feedback-and-explanations.md` |
 
 Plan docs are authoritative over this file. If they disagree, follow the plan
@@ -208,7 +208,9 @@ infrastructure failure fails the job.
 - Facts builders are the only place SAN/POV conversion happens.
 - The validator rejects unknown SAN, win% mismatches >1.5 points, cp/pawn
   numbers that do not match facts, invented motifs and unknown `drill_tag`s.
-- Cache key = `sha256(facts + PROMPT_VERSION + model)`.
+- Cache key = `sha256(facts + PROMPT_VERSION + provider:model)`.
+- `coach_explanations` stores both `provider` and `model` for audit; template
+  rows use `provider="template"`, `model="template"`.
 - Template results are cached under model `"template"`, so adding an API key
   later does not return stale fallback text.
 - No API key or invalid output must still return a coherent template response.
@@ -222,6 +224,19 @@ infrastructure failure fails the job.
 - Errors are RFC 7807-style JSON via `AppError` subclasses.
 - The job queue uses `FOR UPDATE SKIP LOCKED`; `sync_user` is single-flight per
   user.
+- Staleness is heartbeat-based: `update_progress` bumps `jobs.heartbeat_at`, and
+  `JOB_STALE_TIMEOUT_S` only requeues jobs that have stopped reporting for that
+  long. Do not start a second worker just to "unstick" a long analysis — it can
+  no longer steal a job that is still heartbeating.
+- Every worker run persists `jobs.timings` and logs a `job_timing {...}` line.
+  Use `make timings ARGS="--job <id>"` before optimising a slow sync; `stage.*`
+  covers the pipeline, `analysis.engine` vs `analysis.cache_*` separates
+  Stockfish from Postgres, and `scenario.*` covers drill validation.
+- `make bench-engine` measures depth/MultiPV cost and engine-pool scaling. Keep
+  `ENGINE_THREADS=1` per engine and raise `ENGINE_POOL_SIZE` for throughput;
+  multi-threaded Stockfish search is non-deterministic.
+- `make prune-timings ARGS="--days 30"` clears old timing payloads without
+  deleting job history; schedule it if `jobs.timings` grows.
 - `app/api/fallbacks.py` exists so the API still works if an optional module is
   missing. Keep fallback paths working when refactoring.
 - `backend/tests/fixtures/openapi.json` is a committed snapshot. After changing
@@ -302,7 +317,7 @@ infrastructure failure fails the job.
   engine-chosen reply.
 - The demo seed contains curated skills/weaknesses/scenarios; a real sync
   replaces computed rows but does not delete curated drills.
-- The LLM path is tested with fakes; live Anthropic output quality is not part of
+- The LLM path is tested with fakes; live OpenRouter output quality is not part of
   CI.
 - Reference repositories are pinned by commit SHA in `docs/REFERENCES.md` and
   are not vendored. Do not copy AGPL/GPL code.
