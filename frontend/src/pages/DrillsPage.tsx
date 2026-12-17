@@ -43,20 +43,37 @@ function applyUci(fen: string, uci: string): string | null {
   }
 }
 
-function uciToSanLine(fen: string, moves: string[]): string[] {
+function formatSolutionLine(fen: string, moves: string[]): string {
   const board = new Chess(fen);
-  return moves.map((uci) => {
+  const [, turn = "w", , , , fullmove = "1"] = fen.split(" ");
+  let whiteToMove = turn !== "b";
+  let moveNumber = Number(fullmove) || 1;
+  const parts: string[] = [];
+  moves.forEach((uci, index) => {
+    let san = uci;
     try {
       const move = board.move({
         from: uci.slice(0, 2),
         to: uci.slice(2, 4),
         promotion: uci.slice(4, 5) || "q",
       });
-      return move.san;
+      san = move.san;
     } catch {
-      return uci;
+      // Keep the raw UCI token if the stored line is malformed.
     }
+    if (whiteToMove) {
+      parts.push(`${moveNumber}. ${san}`);
+    } else if (index === 0) {
+      parts.push(`${moveNumber}... ${san}`);
+    } else {
+      parts.push(san);
+    }
+    if (!whiteToMove) {
+      moveNumber += 1;
+    }
+    whiteToMove = !whiteToMove;
   });
+  return parts.join(" ");
 }
 
 type Stats = {
@@ -465,11 +482,9 @@ export function DrillsPage() {
           {done ? (
             <div className="card">
               <h2 className="text-sm font-semibold">Solution</h2>
-              <ol className="mt-2 list-inside list-decimal text-sm">
-                {(solution ? uciToSanLine(scenario.fen, solution) : []).map((san, moveIndex) => (
-                  <li key={`${san}-${moveIndex}`}>{san}</li>
-                ))}
-              </ol>
+              <p className="mt-2 font-mono text-sm">
+                {solution ? formatSolutionLine(scenario.fen, solution) : ""}
+              </p>
               <div className="mt-3 flex flex-wrap gap-2">
                 {scenario.source_game_id && scenario.source_ply ? (
                   <Link

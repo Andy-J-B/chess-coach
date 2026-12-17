@@ -33,6 +33,7 @@ describe("Drill player", () => {
 
     expect(await screen.findByText(/Solved: that is the engine's main line/)).toBeInTheDocument();
     expect(screen.getByText("Solution")).toBeInTheDocument();
+    expect(screen.getByText("1. e4 e5 2. Nf3")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Next scenario" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View the original mistake" })).toHaveAttribute(
       "href",
