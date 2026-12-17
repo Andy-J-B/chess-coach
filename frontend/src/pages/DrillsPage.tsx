@@ -6,6 +6,7 @@ import { useAttempt, useHint, useScenarioQueue } from "@/api/queries";
 import { Board } from "@/components/Board";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Loading } from "@/components/Loading";
+import { PlayVsStockfish } from "@/components/PlayVsStockfish";
 import { TagChip } from "@/components/TagChip";
 import { orientationFor, oppositeOrientation } from "@/lib/board";
 import { applyUci, formatSolutionLine, lineHistory, parseMoveInput } from "@/lib/chessMoves";
@@ -56,6 +57,7 @@ export function DrillsPage() {
   const [finished, setFinished] = useState(false);
   const [flipped, setFlipped] = useState(false);
   const [moveInput, setMoveInput] = useState("");
+  const [playFromFen, setPlayFromFen] = useState<string | null>(null);
   const startedAt = useRef(performance.now());
   const moveInputRef = useRef<HTMLInputElement | null>(null);
   const opponentTimer = useRef<number | null>(null);
@@ -101,6 +103,7 @@ export function DrillsPage() {
     setSolution(null);
     setFlipped(false);
     setMoveInput("");
+    setPlayFromFen(null);
     startedAt.current = performance.now();
     moveInputRef.current?.focus();
   }, [scenario]);
@@ -115,7 +118,7 @@ export function DrillsPage() {
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (finished || event.metaKey || event.ctrlKey || event.altKey) {
+      if (finished || playFromFen || event.metaKey || event.ctrlKey || event.altKey) {
         return;
       }
       const target = event.target as HTMLElement | null;
@@ -152,7 +155,7 @@ export function DrillsPage() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [finished]);
+  }, [finished, playFromFen]);
 
   useEffect(() => {
     if (viewingPast) {
@@ -273,9 +276,36 @@ export function DrillsPage() {
     );
   }
 
+  const playerColor = orientationFor(scenario.user_color ?? scenario.side_to_move);
+
+  if (playFromFen) {
+    return (
+      <div className="space-y-5">
+        <header className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <Link to={`/u/${username}`} className="text-xs text-accent hover:underline">
+              ← Dashboard
+            </Link>
+            <h1 className="text-2xl font-bold">Keep playing</h1>
+            <p className="text-sm text-ink-muted">
+              Continuing from the final position of this drill against Stockfish.
+            </p>
+          </div>
+        </header>
+        <PlayVsStockfish
+          initialFen={playFromFen}
+          playerColor={playerColor}
+          label="Drill play board"
+          onExit={() => setPlayFromFen(null)}
+          exitLabel="Back to drill"
+        />
+      </div>
+    );
+  }
+
   // Orient to the player's colour in the source game (not necessarily the side
   // to move after an opponent reply or in a curated position).
-  const baseOrientation = orientationFor(scenario.user_color ?? scenario.side_to_move);
+  const baseOrientation = playerColor;
   const orientation = flipped ? oppositeOrientation(baseOrientation) : baseOrientation;
   const lastMoveUci = moveHistory.index > 0 ? moveHistory.moves[moveHistory.index - 1] : null;
   const lastMoveHighlight: [string, string] | null = lastMoveUci
@@ -621,6 +651,13 @@ export function DrillsPage() {
                     Review this pattern
                   </Link>
                 ) : null}
+                <button
+                  type="button"
+                  className="btn-secondary px-3 py-1.5 text-xs"
+                  onClick={() => setPlayFromFen(liveFen)}
+                >
+                  Keep playing
+                </button>
                 <button type="button" className="btn-primary mt-0 text-xs" onClick={advance}>
                   {index + 1 >= scenarios.length ? "Finish session" : "Next scenario"}
                 </button>

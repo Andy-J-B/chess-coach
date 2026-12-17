@@ -170,6 +170,29 @@ describe("Drill player", () => {
     expect(screen.getByRole("link", { name: "Show all drills" })).toBeInTheDocument();
   });
 
+  it("keeps playing from the exact final drill position against Stockfish", async () => {
+    const user = userEvent.setup();
+    renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
+
+    const input = await screen.findByLabelText("Move in UCI or SAN notation");
+    await user.type(input, "e2e4{Enter}");
+    await waitFor(() => expect(input).toBeEnabled(), { timeout: 2500 });
+    await user.type(input, "g1f3{Enter}");
+
+    await screen.findByText(/Solved: that is the engine's main line/);
+    await user.click(screen.getByRole("button", { name: "Keep playing" }));
+
+    expect(await screen.findByRole("img", { name: "Drill play board" })).toBeInTheDocument();
+    expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
+    const playInput = screen.getByLabelText("Move in UCI or SAN notation");
+    await waitFor(() => expect(playInput).toBeEnabled());
+    expect(playInput).toHaveValue("");
+    expect(screen.getByText(/^2\.\.\./)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Back to drill" }));
+    expect(await screen.findByText("Solution")).toBeInTheDocument();
+  });
+
   it("reveals the solution after three wrong attempts", async () => {
     const user = userEvent.setup();
     renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
