@@ -7,6 +7,7 @@ import { Board } from "@/components/Board";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Loading } from "@/components/Loading";
 import { TagChip } from "@/components/TagChip";
+import { orientationFor } from "@/lib/board";
 import { parseDrillFocus } from "@/lib/drillFocus";
 
 function applyUci(fen: string, uci: string): string | null {
@@ -203,7 +204,9 @@ export function DrillsPage() {
   }
 
   const boardFen = fen ?? scenario.fen;
-  const orientation = scenario.side_to_move === "black" ? "black" : "white";
+  // Orient to the player's colour in the source game (not necessarily the side
+  // to move after an opponent reply or in a curated position).
+  const orientation = orientationFor(scenario.user_color ?? scenario.side_to_move);
 
   const advance = () => {
     const elapsed = performance.now() - startedAt.current;

@@ -188,10 +188,12 @@ def persist_attempt(
 
 
 def public_scenario(row: ScenarioRow) -> dict[str, object]:
+    source = getattr(row, "source_game", None)
     return {
         "id": row.id,
         "fen": row.fen,
         "side_to_move": row.side_to_move,
+        "user_color": source.user_color if source is not None else row.side_to_move,
         "scenario_type": row.scenario_type,
         "goal": row.goal,
         "theme_tags": list(row.theme_tags),

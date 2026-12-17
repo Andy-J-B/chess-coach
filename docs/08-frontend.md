@@ -45,7 +45,7 @@ Note: `chessground` is a valid alternative board library; stay with `react-chess
 ### `/u/:username/drills` Drill Player
 - Fetch `GET /scenarios/queue`; show one at a time: theme label (no spoilers beyond hint tag), difficulty, progress `3/10`. `?scenario=<id>` opens that exact scenario.
 - After solving, link back to the source game position (`?ply=N`) and, when the scenario is tagged, to the matching weakness review.
-- Interactive board: user drags a legal move (validated by `chess.js`) → `POST /attempts {moves_uci}`. Response drives UI: wrong → shake + feedback + retry (max 3 then offer reveal); correct → show feedback; if `next_opponent_move` returned, animate it and await user's next move; when `done` → show full solution line and "Next".
+- Interactive board oriented to the player's colour from the source game (`user_color` on the scenario, falling back to `side_to_move`): user drags a legal move (validated by `chess.js`) → `POST /attempts {moves_uci}`. Response drives UI: wrong → shake + feedback + retry (max 3 then offer reveal); correct → show feedback; if `next_opponent_move` returned, animate it and await user's next move; when `done` → show full solution line and "Next".
 - Hint button → `GET /hint?level=1` then `2`; track hints used.
 - Keyboard accessible; touch support (tap-to-move option for mobile).
 - Session summary screen: solved %, time per puzzle, themes missed.

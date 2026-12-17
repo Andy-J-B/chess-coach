@@ -10,6 +10,7 @@ import { EvalGraph } from "@/components/EvalGraph";
 import { Loading } from "@/components/Loading";
 import { MoveList } from "@/components/MoveList";
 import { TagChip } from "@/components/TagChip";
+import { orientationFor } from "@/lib/board";
 
 function uciArrow(uci: string | null | undefined, color: string): [string, string, string] | null {
   if (!uci || uci.length < 4) {
@@ -88,7 +89,7 @@ export function GameReviewPage() {
   }, [moves.length]);
 
   const fen = current?.fen_after ?? moves[0]?.fen_before ?? "start";
-  const orientation = game.data?.user_color === "black" ? "black" : "white";
+  const orientation = orientationFor(game.data?.user_color);
   const arrows = useMemo(() => {
     if (!current || !mistake) {
       return [];

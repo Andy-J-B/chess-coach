@@ -225,10 +225,12 @@ def _generate(
 
 
 def _public_scenario(row: Scenario) -> ScenarioPublic:
+    player_color = row.source_game.user_color if row.source_game is not None else row.side_to_move
     return ScenarioPublic(
         id=row.id,
         fen=row.fen,
         side_to_move=cast(Color, row.side_to_move),
+        user_color=cast(Color, player_color),
         scenario_type=cast(ScenarioType, row.scenario_type),
         goal=ScenarioGoal(row.goal),
         theme_tags=list(row.theme_tags or []),

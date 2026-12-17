@@ -225,6 +225,7 @@ class Scenario(Base):
     attempts: Mapped[list[ScenarioAttempt]] = relationship(
         back_populates="scenario", cascade="all, delete-orphan"
     )
+    source_game: Mapped[Game | None] = relationship("Game", lazy="joined", viewonly=True)
 
 
 class ScenarioAttempt(Base):
