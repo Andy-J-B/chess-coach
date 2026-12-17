@@ -26,6 +26,7 @@ from app.db.models import (
     WeaknessProfile,
 )
 from app.db.session import session_scope
+from app.scenarios.validator import MOTIF_HINTS
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
@@ -226,6 +227,9 @@ def _build_moves(board: chess.Board, line: list[str], user_color: str, game_idx:
         move = _legal_san(board, san)
         before = board.fen()
         uci = move.uci()
+        # Best-move alternatives belong to the position before the user's move.
+        # Collecting them after pushing picks the opponent's legal moves instead.
+        legal_alternatives = [m.uci() for m in board.legal_moves if m.uci() != uci]
         board.push(move)
         color = "white" if ply % 2 == 1 else "black"
         is_user = color == user_color
@@ -246,13 +250,12 @@ def _build_moves(board: chess.Board, line: list[str], user_color: str, game_idx:
         classification = "best" if is_user and win_loss < 2 else "good"
         if is_user and BLUNDER_AT.get(game_idx) == ply:
             classification = "blunder"
-            legal = [m.uci() for m in board.legal_moves if m.uci() != uci]
-            best_uci = legal[0] if legal else uci
+            best_uci = legal_alternatives[0] if legal_alternatives else uci
             win_loss = max(win_loss, 28.0)
             win_after = win_before - win_loss
         elif is_user and MISSED_AT.get(game_idx) == ply:
             classification = "mistake"
-            best_uci = next(m.uci() for m in board.legal_moves if m.uci() != uci)
+            best_uci = legal_alternatives[0] if legal_alternatives else uci
             win_loss = max(win_loss, 16.0)
 
         moves.append(
@@ -301,6 +304,10 @@ def _scenario(
         b.push_uci(best)
         if b.legal_moves:
             pv.append(next(iter(b.legal_moves)).uci())
+    motif = "fork" if scenario_type == "missed_tactic" else "hanging_piece"
+    best_move = chess.Move.from_uci(best)
+    piece = board.piece_at(best_move.from_square)
+    piece_name = chess.piece_name(piece.piece_type) if piece is not None else "piece"
     return Scenario(
         user_id=user_id,
         fen=move.fen_before,
@@ -310,13 +317,13 @@ def _scenario(
         goal=goal.value,
         accepted_moves=[best],
         solution_pv_uci=pv,
-        theme_tags=["fork"] if scenario_type == "missed_tactic" else ["hanging_piece"],
+        theme_tags=[motif],
         difficulty=2 + idx % 3,
         source_game_id=game.id,
         source_ply=move.ply,
         hint={
-            "level1": "Look for a forcing move that wins material.",
-            "level2": f"Start from {chess.square_name(chess.Move.from_uci(best).from_square)}.",
+            "level1": MOTIF_HINTS[motif],
+            "level2": f"Move the {piece_name} from {chess.square_name(best_move.from_square)}.",
         },
     )
 
