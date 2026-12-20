@@ -195,7 +195,7 @@ async def test_games_pagination_and_filters(api) -> None:
 async def test_game_detail_serialisation(api) -> None:
     client, factory = api
     user = _seed_user(factory)
-    game = _seed_game(factory, user.id, "detail-game")
+    game = _seed_game(factory, user.id, "detail-game", analysis_depth=16)
     move = _seed_move(factory, game.id)
 
     with factory() as session:
@@ -204,7 +204,11 @@ async def test_game_detail_serialisation(api) -> None:
                 game_id=game.id,
                 accuracy_white=61.5,
                 accuracy_black=70.0,
+                acpl_white=42.5,
+                acpl_black=55.0,
                 blunders_user=1,
+                mistakes_user=2,
+                inaccuracies_user=3,
             )
         )
         session.commit()
@@ -213,6 +217,12 @@ async def test_game_detail_serialisation(api) -> None:
     assert response.status_code == 200
     body = response.json()
     assert body["accuracy_user"] == pytest.approx(61.5)
+    assert body["accuracy_opponent"] == pytest.approx(70.0)
+    assert body["acpl_user"] == pytest.approx(42.5)
+    assert body["acpl_opponent"] == pytest.approx(55.0)
+    assert body["mistakes_user"] == 2
+    assert body["inaccuracies_user"] == 3
+    assert body["analysis_depth"] == 16
     assert body["opponent"] == "opponent"
     assert body["user_rating"] == 1500
     assert len(body["moves"]) == 1
@@ -222,6 +232,15 @@ async def test_game_detail_serialisation(api) -> None:
     assert move_body["best_san"] == "d4"
     assert move_body["tags"][0]["tag"] == "hung_piece"
     assert move_body["is_user_move"] is True
+
+    listed = await client.get(f"/api/users/{user.chesscom_username}/games")
+    assert listed.status_code == 200
+    item = listed.json()["items"][0]
+    assert item["accuracy_user"] == pytest.approx(61.5)
+    assert item["accuracy_opponent"] == pytest.approx(70.0)
+    assert item["acpl_user"] == pytest.approx(42.5)
+    assert item["mistakes_user"] == 2
+    assert item["analysis_depth"] == 16
 
 
 async def test_skills_and_weaknesses(api) -> None:

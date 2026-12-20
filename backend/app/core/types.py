@@ -170,11 +170,16 @@ class GameSummary(BaseModel):
     opponent_rating: int | None = None
     result: str | None = None
     accuracy_user: float | None = None
+    accuracy_opponent: float | None = None
+    acpl_user: float | None = None
+    acpl_opponent: float | None = None
     blunders_user: int | None = None
+    mistakes_user: int | None = None
+    inaccuracies_user: int | None = None
     opening_name: str | None = None
+    analysis_depth: int | None = None
 
 
 class GameDetail(GameSummary):
     pgn: str
-    analysis_depth: int | None = None
     moves: list[MoveOut] = Field(default_factory=list)

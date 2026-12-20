@@ -33,11 +33,27 @@ def _eval_after(move: Move) -> EvalScore | None:
 def game_summary(game: Game) -> GameSummary:
     white = game.user_color == "white"
     stats = game.stats
-    accuracy = None
-    blunders = None
+    accuracy_user = None
+    accuracy_opponent = None
+    acpl_user = None
+    acpl_opponent = None
+    blunders_user = None
+    mistakes_user = None
+    inaccuracies_user = None
     if stats is not None:
-        accuracy = stats.accuracy_white if white else stats.accuracy_black
-        blunders = stats.blunders_user
+        if white:
+            accuracy_user = stats.accuracy_white
+            accuracy_opponent = stats.accuracy_black
+            acpl_user = stats.acpl_white
+            acpl_opponent = stats.acpl_black
+        else:
+            accuracy_user = stats.accuracy_black
+            accuracy_opponent = stats.accuracy_white
+            acpl_user = stats.acpl_black
+            acpl_opponent = stats.acpl_white
+        blunders_user = stats.blunders_user
+        mistakes_user = stats.mistakes_user
+        inaccuracies_user = stats.inaccuracies_user
     return GameSummary(
         id=game.id,
         url=game.url,
@@ -49,9 +65,15 @@ def game_summary(game: Game) -> GameSummary:
         user_rating=game.white_rating if white else game.black_rating,
         opponent_rating=game.black_rating if white else game.white_rating,
         result=game.user_result,
-        accuracy_user=accuracy,
-        blunders_user=blunders,
+        accuracy_user=accuracy_user,
+        accuracy_opponent=accuracy_opponent,
+        acpl_user=acpl_user,
+        acpl_opponent=acpl_opponent,
+        blunders_user=blunders_user,
+        mistakes_user=mistakes_user,
+        inaccuracies_user=inaccuracies_user,
         opening_name=game.opening_name,
+        analysis_depth=game.analysis_depth,
     )
 
 
@@ -87,6 +109,5 @@ def game_detail(game: Game) -> GameDetail:
     return GameDetail(
         **summary.model_dump(),
         pgn=game.pgn,
-        analysis_depth=game.analysis_depth,
         moves=[move_out(move) for move in game.moves],
     )

@@ -326,6 +326,17 @@
       },
       "GameDetail": {
         "properties": {
+          "accuracy_opponent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Opponent"
+          },
           "accuracy_user": {
             "anyOf": [
               {
@@ -336,6 +347,28 @@
               }
             ],
             "title": "Accuracy User"
+          },
+          "acpl_opponent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acpl Opponent"
+          },
+          "acpl_user": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acpl User"
           },
           "analysis_depth": {
             "anyOf": [
@@ -374,6 +407,28 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "inaccuracies_user": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inaccuracies User"
+          },
+          "mistakes_user": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mistakes User"
           },
           "moves": {
             "items": {
@@ -517,6 +572,17 @@
       },
       "GameSummary": {
         "properties": {
+          "accuracy_opponent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Accuracy Opponent"
+          },
           "accuracy_user": {
             "anyOf": [
               {
@@ -527,6 +593,39 @@
               }
             ],
             "title": "Accuracy User"
+          },
+          "acpl_opponent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acpl Opponent"
+          },
+          "acpl_user": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Acpl User"
+          },
+          "analysis_depth": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Analysis Depth"
           },
           "blunders_user": {
             "anyOf": [
@@ -554,6 +653,28 @@
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "inaccuracies_user": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inaccuracies User"
+          },
+          "mistakes_user": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Mistakes User"
           },
           "opening_name": {
             "anyOf": [
