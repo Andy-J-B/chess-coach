@@ -32,3 +32,8 @@
 - The best-move arrow is no longer shown automatically. A "Show best move"
   button in the top-plays card reveals it for the current position (and hides
   again when navigating to another position); clicking again hides it.
+
+## Follow-up: top plays above move history
+
+- In Keep playing, the Stockfish top-plays / move-input card is now above the
+  Move history card in the right column.

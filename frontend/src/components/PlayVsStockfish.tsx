@@ -503,17 +503,6 @@ export function PlayVsStockfish({
       </div>
 
       <aside className="space-y-4">
-        {history.moves.length > 0 ? (
-          <DrillMoveHistory
-            startFen={history.fens[0] ?? initialFen}
-            sans={moveSans}
-            currentIndex={history.index}
-            pastMoves={0}
-            onSelect={goToIndex}
-            description="Click any move to review that position. Stockfish's top plays follow the position you're viewing."
-          />
-        ) : null}
-
         <div className="card">
           {showTopPlays ? (
             <>
@@ -644,6 +633,17 @@ export function PlayVsStockfish({
             </p>
           ) : null}
         </div>
+
+        {history.moves.length > 0 ? (
+          <DrillMoveHistory
+            startFen={history.fens[0] ?? initialFen}
+            sans={moveSans}
+            currentIndex={history.index}
+            pastMoves={0}
+            onSelect={goToIndex}
+            description="Click any move to review that position. Stockfish's top plays follow the position you're viewing."
+          />
+        ) : null}
       </aside>
     </section>
   );

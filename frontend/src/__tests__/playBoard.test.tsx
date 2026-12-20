@@ -131,6 +131,11 @@ describe("PlayVsStockfish", () => {
     expect(screen.getByRole("button", { name: "1... e5" })).toBeInTheDocument();
     expect(await screen.findByText("Nf3")).toBeInTheDocument();
     expect(screen.getByText("Move 2/2")).toBeInTheDocument();
+    const topPlays = screen.getByText("Stockfish's top plays");
+    const moveHistory = screen.getByRole("heading", { name: "Move history" });
+    expect(
+      topPlays.compareDocumentPosition(moveHistory) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     const input = screen.getByLabelText("Move in UCI or SAN notation");
     expect(input).toBeEnabled();
 
