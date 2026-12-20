@@ -208,7 +208,12 @@ export function DashboardPage() {
           </section>
 
           <section className="card">
-            <h2 className="text-lg font-semibold">Recent games</h2>
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">Recent games</h2>
+              <Link to={`/u/${username}/games`} className="text-xs text-accent hover:underline">
+                All game analysis →
+              </Link>
+            </div>
             {games.isPending ? (
               <Loading label="Loading games" />
             ) : games.error ? (

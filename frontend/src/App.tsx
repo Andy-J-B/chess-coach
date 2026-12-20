@@ -12,6 +12,9 @@ const DrillsPage = lazy(() =>
 const GameReviewPage = lazy(() =>
   import("@/pages/GameReviewPage").then((module) => ({ default: module.GameReviewPage })),
 );
+const GamesPage = lazy(() =>
+  import("@/pages/GamesPage").then((module) => ({ default: module.GamesPage })),
+);
 const HomePage = lazy(() =>
   import("@/pages/HomePage").then((module) => ({ default: module.HomePage })),
 );
@@ -52,6 +55,7 @@ export function App() {
             <Route element={<Layout />}>
               <Route index element={<HomePage />} />
               <Route path="u/:username" element={<DashboardPage />} />
+              <Route path="u/:username/games" element={<GamesPage />} />
               <Route path="u/:username/review" element={<ReviewPage />} />
               <Route path="u/:username/revisit" element={<RevisitPage />} />
               <Route path="u/:username/drills" element={<DrillsPage />} />

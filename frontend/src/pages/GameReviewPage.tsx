@@ -210,6 +210,31 @@ export function GameReviewPage() {
         </label>
       </header>
 
+      {game.data.analysis_depth != null ? (
+        <section
+          className="grid grid-cols-2 gap-3 sm:grid-cols-5"
+          aria-label="Stockfish game analysis"
+        >
+          {[
+            ["Your accuracy", `${game.data.accuracy_user?.toFixed(1) ?? "—"}%`],
+            ["Opponent accuracy", `${game.data.accuracy_opponent?.toFixed(1) ?? "—"}%`],
+            ["Your ACPL", game.data.acpl_user?.toFixed(1) ?? "—"],
+            [
+              "Blunders / mistakes / inacc.",
+              `${game.data.blunders_user ?? 0} / ${game.data.mistakes_user ?? 0} / ${
+                game.data.inaccuracies_user ?? 0
+              }`,
+            ],
+            ["Stockfish depth", String(game.data.analysis_depth)],
+          ].map(([label, value]) => (
+            <div key={label} className="rounded-xl border border-white/10 p-3">
+              <p className="text-[11px] uppercase tracking-wide text-ink-muted">{label}</p>
+              <p className="mt-1 text-xl font-bold">{value}</p>
+            </div>
+          ))}
+        </section>
+      ) : null}
+
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="space-y-4">
           <Board

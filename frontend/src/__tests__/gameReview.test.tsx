@@ -10,6 +10,10 @@ describe("Game review", () => {
     renderRoute(<GameReviewPage />, { route: "/games/1", path: "/games/:id" });
 
     expect(await screen.findByText(/White vs RookRaider/)).toBeInTheDocument();
+    expect(screen.getByText("Your accuracy")).toBeInTheDocument();
+    expect(screen.getByText("68.4%")).toBeInTheDocument();
+    expect(screen.getByText("46.8")).toBeInTheDocument();
+    expect(screen.getByText("2 / 1 / 3")).toBeInTheDocument();
     expect(screen.getByText(/Ply 1 \/ 20/)).toBeInTheDocument();
 
     fireEvent.keyDown(window, { key: "ArrowRight" });
