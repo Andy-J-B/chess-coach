@@ -148,6 +148,43 @@ describe("PlayVsStockfish", () => {
     expect(screen.getByText("Move 2/2")).toBeInTheDocument();
   });
 
+  it("lets the player play a new move after stepping back", async () => {
+    const user = userEvent.setup();
+    const root = new Chess().fen();
+    const board = new Chess();
+    for (const move of ["e4", "e5", "Nf3", "Nc6"]) {
+      board.move(move);
+    }
+    render(
+      <PlayVsStockfish
+        initialFen={board.fen()}
+        startFen={root}
+        playerColor="white"
+        initialMoves={[
+          { uci: "e2e4", san: "e4", player: "history" },
+          { uci: "e7e5", san: "e5", player: "history" },
+          { uci: "g1f3", san: "Nf3", player: "history" },
+          { uci: "b8c6", san: "Nc6", player: "history" },
+        ]}
+      />,
+    );
+
+    const input = screen.getByLabelText("Move in UCI or SAN notation");
+    await waitFor(() => expect(input).toBeEnabled());
+
+    await user.click(screen.getByRole("button", { name: "1... e5" }));
+    expect(screen.getByText("Play a new move from this position")).toBeInTheDocument();
+    expect(input).toBeEnabled();
+
+    await user.type(input, "d4{Enter}");
+    expect(await screen.findByRole("button", { name: "2. d4" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "2. Nf3" })).not.toBeInTheDocument();
+
+    await waitFor(() => expect(input).toBeEnabled(), { timeout: 2500 });
+    expect(screen.getByRole("status")).toHaveTextContent("Your move");
+    expect(screen.getByText(/last: Stockfish/)).toBeInTheDocument();
+  });
+
   it("rejects illegal input and can restart the position", async () => {
     const user = userEvent.setup();
     render(<PlayVsStockfish initialFen={new Chess().fen()} playerColor="white" />);

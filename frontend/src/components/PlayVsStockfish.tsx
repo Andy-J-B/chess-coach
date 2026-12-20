@@ -77,6 +77,20 @@ function appendStep(
   };
 }
 
+function branchStep(
+  current: PlayHistory,
+  expectedFen: string,
+  move: PlayedMove,
+  nextFen: string,
+): PlayHistory {
+  if (current.fens[current.index] !== expectedFen) {
+    return current;
+  }
+  const fens = [...current.fens.slice(0, current.index + 1), nextFen];
+  const moves = [...current.moves.slice(0, current.index), move];
+  return { fens, moves, index: moves.length };
+}
+
 function gameOverMessage(board: Chess, playerColor: Orientation): string | null {
   if (!board.isGameOver()) {
     return null;
@@ -155,6 +169,7 @@ export function PlayVsStockfish({
   const [assessment, setAssessment] = useState<PlayedMoveAssessment | null>(null);
   const [assessmentLoading, setAssessmentLoading] = useState(false);
   const [assessmentError, setAssessmentError] = useState<string | null>(null);
+  const [revealedBestFen, setRevealedBestFen] = useState<string | null>(null);
   const requestIdRef = useRef(0);
   const inFlightFenRef = useRef<string | null>(null);
   const analysisRequestIdRef = useRef(0);
@@ -184,6 +199,7 @@ export function PlayVsStockfish({
     setAssessment(null);
     setAssessmentLoading(false);
     setAssessmentError(null);
+    setRevealedBestFen(null);
   }, [initialFen, startFen, initialMoves]);
 
   useEffect(() => {
@@ -202,7 +218,8 @@ export function PlayVsStockfish({
   const sideToMove: Orientation = board.turn() === "w" ? "white" : "black";
   const orientation = flipped ? oppositeOrientation(playerColor) : orientationFor(playerColor);
   const gameOver = useMemo(() => gameOverMessage(liveBoard, playerColor), [liveBoard, playerColor]);
-  const humanTurn = !viewingPast && !gameOver && sideToMove === playerColor;
+  const positionOver = board.isGameOver();
+  const humanTurn = !positionOver && sideToMove === playerColor;
   const lastMove = history.index > 0 ? history.moves[history.index - 1] : null;
   const lastMoveHighlight: [string, string] | null = lastMove
     ? [lastMove.uci.slice(0, 2), lastMove.uci.slice(2, 4)]
@@ -215,7 +232,6 @@ export function PlayVsStockfish({
         : lastMove.san
     : null;
   const moveSans = useMemo(() => history.moves.map((move) => move.san), [history.moves]);
-  const positionOver = board.isGameOver();
   const shouldAnalyse = !positionOver && (viewingPast || humanTurn);
   const topLines = analyses[fen] ?? [];
   const currentAnalysisError =
@@ -223,8 +239,9 @@ export function PlayVsStockfish({
   const analysisLoading = shouldAnalyse && !analyses[fen] && !currentAnalysisError;
   const showTopPlays = viewingPast || (humanTurn && !gameOver);
   const bestLine = topLines[0];
+  const showBestMove = revealedBestFen === fen;
   const arrows: Array<[string, string, string?]> =
-    bestLine && /^[a-h][1-8][a-h][1-8]/.test(bestLine.uci)
+    showBestMove && bestLine && /^[a-h][1-8][a-h][1-8]/.test(bestLine.uci)
       ? [[bestLine.uci.slice(0, 2), bestLine.uci.slice(2, 4), "#34d399"]]
       : [];
 
@@ -330,7 +347,7 @@ export function PlayVsStockfish({
   };
 
   const commitHumanMove = (from: string, to: string, promotion = "q"): boolean => {
-    if (!humanTurn || thinking || gameOver) {
+    if (!humanTurn || thinking) {
       return false;
     }
     const preFen = fen;
@@ -342,8 +359,15 @@ export function PlayVsStockfish({
       return false;
     }
     const uci = `${move.from}${move.to}${move.promotion ?? ""}`;
+    if (viewingPast) {
+      // Branching away from the reviewed position: cancel any engine reply that
+      // was still being calculated for the old live position.
+      requestIdRef.current += 1;
+      inFlightFenRef.current = null;
+      setThinking(false);
+    }
     setHistory((current) =>
-      appendStep(current, preFen, { uci, san: move.san, player: "you" }, nextBoard.fen()),
+      branchStep(current, preFen, { uci, san: move.san, player: "you" }, nextBoard.fen()),
     );
     setInputError(null);
 
@@ -376,7 +400,7 @@ export function PlayVsStockfish({
 
   const onMoveInput = (event: FormEvent) => {
     event.preventDefault();
-    if (!humanTurn || thinking || gameOver) {
+    if (!humanTurn || thinking) {
       return;
     }
     if (!moveInput.trim()) {
@@ -395,14 +419,16 @@ export function PlayVsStockfish({
     setMoveInput("");
   };
 
-  const status = viewingPast
-    ? `Reviewing move ${history.index} of ${history.moves.length}`
-    : gameOver
-      ? gameOver
-      : thinking
-        ? "Stockfish is thinking…"
-        : humanTurn
-          ? "Your move"
+  const status = positionOver
+    ? (gameOver ?? "This position is over.")
+    : thinking
+      ? "Stockfish is thinking…"
+      : humanTurn
+        ? viewingPast
+          ? "Play a new move from this position"
+          : "Your move"
+        : viewingPast
+          ? `Reviewing move ${history.index} of ${history.moves.length}`
           : "Stockfish to move";
 
   return (
@@ -413,7 +439,7 @@ export function PlayVsStockfish({
           orientation={orientation}
           arrows={arrows}
           highlight={lastMoveHighlight}
-          interactive={humanTurn && !thinking && !gameOver}
+          interactive={humanTurn && !thinking}
           animationDuration={300}
           onMove={(from, to) => commitHumanMove(from, to)}
           onFlip={() => setFlipped((value) => !value)}
@@ -491,7 +517,17 @@ export function PlayVsStockfish({
         <div className="card">
           {showTopPlays ? (
             <>
-              <h3 className="text-xs font-semibold">Stockfish&apos;s top plays</h3>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-xs font-semibold">Stockfish&apos;s top plays</h3>
+                <button
+                  type="button"
+                  className="btn-secondary px-2 py-1 text-xs"
+                  onClick={() => setRevealedBestFen((current) => (current === fen ? null : fen))}
+                  disabled={!bestLine}
+                >
+                  {showBestMove ? "Hide best move" : "Show best move"}
+                </button>
+              </div>
               {viewingPast ? (
                 <p className="mt-1 text-[11px] text-ink-muted">
                   For the position after move {history.index} of {history.moves.length}.
@@ -548,13 +584,9 @@ export function PlayVsStockfish({
               onChange={(event) => setMoveInput(event.target.value)}
               placeholder="e2e4 or Nf3"
               className="w-full rounded-lg border border-white/15 bg-surface px-3 py-2 text-sm"
-              disabled={!humanTurn || thinking || Boolean(gameOver)}
+              disabled={!humanTurn || thinking}
             />
-            <button
-              type="submit"
-              className="btn-primary"
-              disabled={!humanTurn || thinking || Boolean(gameOver)}
-            >
+            <button type="submit" className="btn-primary" disabled={!humanTurn || thinking}>
               Play
             </button>
           </form>

@@ -1,8 +1,10 @@
 import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Chess } from "chess.js";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it, vi } from "vitest";
 import { Board } from "@/components/Board";
+import { PlayVsStockfish } from "@/components/PlayVsStockfish";
 import { server } from "@/mocks/server";
 import { DrillsPage } from "@/pages/DrillsPage";
 import { renderRoute } from "@/test/utils";
@@ -172,6 +174,22 @@ describe("Board annotations", () => {
       />,
     );
     expect(chessboardProps.current?.customSquareStyles).toBeUndefined();
+  });
+
+  it("keeps the best-move arrow hidden until Show best move is clicked", async () => {
+    const user = userEvent.setup();
+    render(<PlayVsStockfish initialFen={new Chess().fen()} playerColor="white" />);
+
+    expect(await screen.findByText("a3")).toBeInTheDocument();
+    await waitFor(() => expect(chessboardProps.current?.customArrows).toEqual([]));
+
+    await user.click(screen.getByRole("button", { name: "Show best move" }));
+    await waitFor(() =>
+      expect(chessboardProps.current?.customArrows).toEqual([["a2", "a3", "#34d399"]]),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Hide best move" }));
+    await waitFor(() => expect(chessboardProps.current?.customArrows).toEqual([]));
   });
 
   it("keeps the customArrows reference stable across re-renders", () => {

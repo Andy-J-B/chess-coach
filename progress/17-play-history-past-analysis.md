@@ -23,3 +23,12 @@
   effects, and the unmount cleanup was invalidating the in-flight engine
   request without allowing the replayed effect to start a new one. Added a
   StrictMode regression test.
+
+## Follow-up: branch from past positions + reveal best-move arrow
+
+- Stepping back to a position where it is the player's turn now lets them play a
+  new move. The future line from the old game is discarded and Stockfish
+  continues from the new branch.
+- The best-move arrow is no longer shown automatically. A "Show best move"
+  button in the top-plays card reveals it for the current position (and hides
+  again when navigating to another position); clicking again hides it.
