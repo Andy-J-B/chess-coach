@@ -194,15 +194,6 @@ export function PlayVsStockfish({
     resetPlay();
   }, [positionKey, resetPlay]);
 
-  useEffect(
-    () => () => {
-      requestIdRef.current += 1;
-      analysisRequestIdRef.current += 1;
-      assessmentRequestIdRef.current += 1;
-    },
-    [],
-  );
-
   const fen = history.fens[history.index] ?? initialFen;
   const liveFen = history.fens[history.fens.length - 1] ?? initialFen;
   const viewingPast = history.index < history.fens.length - 1;
@@ -456,17 +447,11 @@ export function PlayVsStockfish({
             </button>
           ) : null}
         </div>
-      </div>
-
-      <aside className="space-y-4">
-        <div className="card">
+        <div className="card text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="text-sm font-semibold">Play against Stockfish</h2>
-              <p className="mt-1 text-xs text-ink-muted">
-                You play {playerColor}; Stockfish replies automatically.
-              </p>
-            </div>
+            <p className="text-ink-muted">
+              You play {playerColor}; Stockfish replies automatically.
+            </p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn-secondary text-xs" onClick={resetPlay}>
                 Restart position
@@ -478,7 +463,6 @@ export function PlayVsStockfish({
               ) : null}
             </div>
           </div>
-
           <div className="mt-3 flex flex-wrap items-center gap-2">
             <span
               className={`chip ${gameOver ? "border-accent/40 text-accent" : ""}`}
@@ -489,9 +473,24 @@ export function PlayVsStockfish({
             </span>
             {lastMoveLabel ? <span className="chip">last: {lastMoveLabel}</span> : null}
           </div>
+        </div>
+      </div>
 
+      <aside className="space-y-4">
+        {history.moves.length > 0 ? (
+          <DrillMoveHistory
+            startFen={history.fens[0] ?? initialFen}
+            sans={moveSans}
+            currentIndex={history.index}
+            pastMoves={0}
+            onSelect={goToIndex}
+            description="Click any move to review that position. Stockfish's top plays follow the position you're viewing."
+          />
+        ) : null}
+
+        <div className="card">
           {showTopPlays ? (
-            <div className="mt-3 rounded-lg border border-white/10 bg-surface/40 p-3">
+            <>
               <h3 className="text-xs font-semibold">Stockfish&apos;s top plays</h3>
               {viewingPast ? (
                 <p className="mt-1 text-[11px] text-ink-muted">
@@ -536,10 +535,10 @@ export function PlayVsStockfish({
                   ))}
                 </ol>
               ) : null}
-            </div>
+            </>
           ) : null}
 
-          <form className="mt-3 flex gap-2" onSubmit={onMoveInput}>
+          <form className={`${showTopPlays ? "mt-3 " : ""}flex gap-2`} onSubmit={onMoveInput}>
             <label htmlFor="play-move-input" className="sr-only">
               Move in UCI or SAN notation
             </label>
@@ -613,17 +612,6 @@ export function PlayVsStockfish({
             </p>
           ) : null}
         </div>
-
-        {history.moves.length > 0 ? (
-          <DrillMoveHistory
-            startFen={history.fens[0] ?? initialFen}
-            sans={moveSans}
-            currentIndex={history.index}
-            pastMoves={0}
-            onSelect={goToIndex}
-            description="Click any move to review that position. Stockfish's top plays follow the position you're viewing."
-          />
-        ) : null}
       </aside>
     </section>
   );

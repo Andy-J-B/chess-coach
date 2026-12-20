@@ -1,4 +1,5 @@
 import { render, screen, waitFor } from "@testing-library/react";
+import { StrictMode } from "react";
 import userEvent from "@testing-library/user-event";
 import { Chess } from "chess.js";
 import { http, HttpResponse } from "msw";
@@ -17,6 +18,21 @@ describe("PlayVsStockfish", () => {
     expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
     await waitFor(() => expect(input).toBeEnabled());
     expect(screen.getByText(/1\. e4/)).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Your move");
+  });
+
+  it("finishes Stockfish's reply under StrictMode's effect replay", async () => {
+    const board = new Chess();
+    board.move("e4");
+    render(
+      <StrictMode>
+        <PlayVsStockfish initialFen={board.fen()} playerColor="white" />
+      </StrictMode>,
+    );
+
+    expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
+    const input = screen.getByLabelText("Move in UCI or SAN notation");
+    await waitFor(() => expect(input).toBeEnabled());
     expect(screen.getByRole("status")).toHaveTextContent("Your move");
   });
 

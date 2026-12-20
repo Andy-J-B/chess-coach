@@ -13,3 +13,13 @@
 - Evaluations are computed on the fly through the existing `/api/engine/evaluate`
   endpoint (no database writes); results are only cached in browser memory for
   the current visit so revisiting a move is instant.
+
+## Follow-up: layout + StrictMode stall fix
+
+- Move history now sits above the top-plays/input card in the right column.
+- The "Play against Stockfish" box was removed; its status chips and
+  Restart / Back to drill controls moved into a compact card below the board.
+- Fixed the dev-only "Stockfish is thinking…" stall: StrictMode replays mount
+  effects, and the unmount cleanup was invalidating the in-flight engine
+  request without allowing the replayed effect to start a new one. Added a
+  StrictMode regression test.
