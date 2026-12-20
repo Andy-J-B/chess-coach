@@ -8,22 +8,74 @@ import {
 } from "@/api/client";
 import { Board } from "@/components/Board";
 import { ClassificationBadge } from "@/components/ClassificationBadge";
+import { DrillMoveHistory } from "@/components/DrillMoveHistory";
 import { orientationFor, oppositeOrientation, type Orientation } from "@/lib/board";
-import { formatSolutionLine, parseMoveInput } from "@/lib/chessMoves";
+import { applyUci, parseMoveInput } from "@/lib/chessMoves";
 
 export type PlayedMove = {
   uci: string;
   san: string;
-  player: "you" | "stockfish";
+  player: "you" | "stockfish" | "history";
+};
+
+type PlayHistory = {
+  fens: string[];
+  moves: PlayedMove[];
+  index: number;
 };
 
 type PlayVsStockfishProps = {
   initialFen: string;
   playerColor: Orientation;
+  /** Optional earlier moves (ending at initialFen) to show and review. */
+  startFen?: string;
+  initialMoves?: PlayedMove[];
   label?: string;
   onExit?: () => void;
   exitLabel?: string;
 };
+
+function buildInitialHistory(
+  initialFen: string,
+  startFen: string | undefined,
+  moves: PlayedMove[] | undefined,
+): PlayHistory {
+  const root = startFen ?? initialFen;
+  const fens = [root];
+  const valid: PlayedMove[] = [];
+  let current = root;
+  for (const move of moves ?? []) {
+    const next = applyUci(current, move.uci);
+    if (!next) {
+      break;
+    }
+    fens.push(next);
+    valid.push(move);
+    current = next;
+  }
+  if (current !== initialFen) {
+    return { fens: [initialFen], moves: [], index: 0 };
+  }
+  return { fens, moves: valid, index: valid.length };
+}
+
+function appendStep(
+  current: PlayHistory,
+  expectedFen: string,
+  move: PlayedMove,
+  nextFen: string,
+): PlayHistory {
+  if (current.fens[current.fens.length - 1] !== expectedFen) {
+    return current;
+  }
+  const wasLive = current.index === current.fens.length - 1;
+  const fens = [...current.fens, nextFen];
+  return {
+    fens,
+    moves: [...current.moves, move],
+    index: wasLive ? fens.length - 1 : current.index,
+  };
+}
 
 function gameOverMessage(board: Chess, playerColor: Orientation): string | null {
   if (!board.isGameOver()) {
@@ -83,23 +135,22 @@ function assessmentMessage(assessment: PlayedMoveAssessment): string {
 export function PlayVsStockfish({
   initialFen,
   playerColor,
+  startFen,
+  initialMoves,
   label = "Play vs Stockfish board",
   onExit,
   exitLabel = "Exit",
 }: PlayVsStockfishProps) {
-  const [fen, setFen] = useState(initialFen);
-  const [moves, setMoves] = useState<PlayedMove[]>([]);
+  const [history, setHistory] = useState<PlayHistory>(() =>
+    buildInitialHistory(initialFen, startFen, initialMoves),
+  );
   const [thinking, setThinking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [inputError, setInputError] = useState<string | null>(null);
-  const [gameOver, setGameOver] = useState<string | null>(() =>
-    gameOverMessage(new Chess(initialFen), playerColor),
-  );
   const [flipped, setFlipped] = useState(false);
   const [moveInput, setMoveInput] = useState("");
-  const [analysis, setAnalysis] = useState<{ fen: string; lines: EngineLineOut[] } | null>(null);
-  const [analysisLoading, setAnalysisLoading] = useState(false);
-  const [analysisError, setAnalysisError] = useState<string | null>(null);
+  const [analyses, setAnalyses] = useState<Record<string, EngineLineOut[]>>({});
+  const [analysisError, setAnalysisError] = useState<{ fen: string; message: string } | null>(null);
   const [analysisRetry, setAnalysisRetry] = useState(0);
   const [assessment, setAssessment] = useState<PlayedMoveAssessment | null>(null);
   const [assessmentLoading, setAssessmentLoading] = useState(false);
@@ -109,86 +160,118 @@ export function PlayVsStockfish({
   const analysisRequestIdRef = useRef(0);
   const analysisInFlightFenRef = useRef<string | null>(null);
   const assessmentRequestIdRef = useRef(0);
-  const positionKeyRef = useRef(`${initialFen}|${playerColor}`);
 
-  const board = useMemo(() => new Chess(fen), [fen]);
-  const sideToMove: Orientation = board.turn() === "w" ? "white" : "black";
-  const humanTurn = !board.isGameOver() && sideToMove === playerColor;
-  const orientation = flipped ? oppositeOrientation(playerColor) : orientationFor(playerColor);
-  const lastMove = moves.length ? moves[moves.length - 1] : null;
-  const lastMoveHighlight: [string, string] | null = lastMove
-    ? [lastMove.uci.slice(0, 2), lastMove.uci.slice(2, 4)]
-    : null;
-  const topLines = humanTurn && analysis?.fen === fen ? analysis.lines : [];
-  const line = formatSolutionLine(
-    initialFen,
-    moves.map((move) => move.uci),
-  );
+  const positionKey = `${initialFen}|${playerColor}|${startFen ?? ""}|${(initialMoves ?? [])
+    .map((move) => `${move.uci}:${move.san}`)
+    .join(",")}`;
+  const positionKeyRef = useRef(positionKey);
 
-  const requestEngineMove = useCallback(
-    async (positionFen: string) => {
-      if (inFlightFenRef.current === positionFen) {
-        return;
-      }
-      const ticket = ++requestIdRef.current;
-      inFlightFenRef.current = positionFen;
-      setThinking(true);
-      setError(null);
-      try {
-        const result = await fetchEngineMove(positionFen);
-        if (requestIdRef.current !== ticket) {
-          return;
-        }
-        inFlightFenRef.current = null;
-        setFen(result.fen);
-        setMoves((current) => [
-          ...current,
-          { uci: result.uci, san: result.san, player: "stockfish" },
-        ]);
-        setThinking(false);
-        setGameOver(gameOverMessage(new Chess(result.fen), playerColor));
-      } catch (caught) {
-        if (requestIdRef.current !== ticket) {
-          return;
-        }
-        inFlightFenRef.current = null;
-        setThinking(false);
-        setError(caught instanceof Error ? caught.message : "Stockfish could not move.");
-      }
-    },
-    [playerColor],
-  );
-
-  useEffect(() => {
-    const nextKey = `${initialFen}|${playerColor}`;
-    if (positionKeyRef.current === nextKey) {
-      return;
-    }
-    positionKeyRef.current = nextKey;
+  const resetPlay = useCallback(() => {
     requestIdRef.current += 1;
     inFlightFenRef.current = null;
     analysisRequestIdRef.current += 1;
     analysisInFlightFenRef.current = null;
     assessmentRequestIdRef.current += 1;
-    setFen(initialFen);
-    setMoves([]);
+    setHistory(buildInitialHistory(initialFen, startFen, initialMoves));
     setThinking(false);
     setError(null);
     setInputError(null);
-    setGameOver(gameOverMessage(new Chess(initialFen), playerColor));
-    setFlipped(false);
     setMoveInput("");
-    setAnalysis(null);
-    setAnalysisLoading(false);
+    setFlipped(false);
+    setAnalyses({});
     setAnalysisError(null);
     setAnalysisRetry((value) => value + 1);
     setAssessment(null);
     setAssessmentLoading(false);
     setAssessmentError(null);
-  }, [initialFen, playerColor]);
+  }, [initialFen, startFen, initialMoves]);
 
   useEffect(() => {
-    if (gameOver || thinking || error) {
+    if (positionKeyRef.current === positionKey) {
+      return;
+    }
+    positionKeyRef.current = positionKey;
+    resetPlay();
+  }, [positionKey, resetPlay]);
+
+  useEffect(
+    () => () => {
+      requestIdRef.current += 1;
+      analysisRequestIdRef.current += 1;
+      assessmentRequestIdRef.current += 1;
+    },
+    [],
+  );
+
+  const fen = history.fens[history.index] ?? initialFen;
+  const liveFen = history.fens[history.fens.length - 1] ?? initialFen;
+  const viewingPast = history.index < history.fens.length - 1;
+  const board = useMemo(() => new Chess(fen), [fen]);
+  const liveBoard = useMemo(() => new Chess(liveFen), [liveFen]);
+  const sideToMove: Orientation = board.turn() === "w" ? "white" : "black";
+  const orientation = flipped ? oppositeOrientation(playerColor) : orientationFor(playerColor);
+  const gameOver = useMemo(() => gameOverMessage(liveBoard, playerColor), [liveBoard, playerColor]);
+  const humanTurn = !viewingPast && !gameOver && sideToMove === playerColor;
+  const lastMove = history.index > 0 ? history.moves[history.index - 1] : null;
+  const lastMoveHighlight: [string, string] | null = lastMove
+    ? [lastMove.uci.slice(0, 2), lastMove.uci.slice(2, 4)]
+    : null;
+  const lastMoveLabel = lastMove
+    ? lastMove.player === "you"
+      ? `You ${lastMove.san}`
+      : lastMove.player === "stockfish"
+        ? `Stockfish ${lastMove.san}`
+        : lastMove.san
+    : null;
+  const moveSans = useMemo(() => history.moves.map((move) => move.san), [history.moves]);
+  const positionOver = board.isGameOver();
+  const shouldAnalyse = !positionOver && (viewingPast || humanTurn);
+  const topLines = analyses[fen] ?? [];
+  const currentAnalysisError =
+    analysisError && analysisError.fen === fen ? analysisError.message : null;
+  const analysisLoading = shouldAnalyse && !analyses[fen] && !currentAnalysisError;
+  const showTopPlays = viewingPast || (humanTurn && !gameOver);
+  const bestLine = topLines[0];
+  const arrows: Array<[string, string, string?]> =
+    bestLine && /^[a-h][1-8][a-h][1-8]/.test(bestLine.uci)
+      ? [[bestLine.uci.slice(0, 2), bestLine.uci.slice(2, 4), "#34d399"]]
+      : [];
+
+  const requestEngineMove = useCallback(async (positionFen: string) => {
+    if (inFlightFenRef.current === positionFen) {
+      return;
+    }
+    const ticket = ++requestIdRef.current;
+    inFlightFenRef.current = positionFen;
+    setThinking(true);
+    setError(null);
+    try {
+      const result = await fetchEngineMove(positionFen);
+      if (requestIdRef.current !== ticket) {
+        return;
+      }
+      inFlightFenRef.current = null;
+      setHistory((current) =>
+        appendStep(
+          current,
+          positionFen,
+          { uci: result.uci, san: result.san, player: "stockfish" },
+          result.fen,
+        ),
+      );
+      setThinking(false);
+    } catch (caught) {
+      if (requestIdRef.current !== ticket) {
+        return;
+      }
+      inFlightFenRef.current = null;
+      setThinking(false);
+      setError(caught instanceof Error ? caught.message : "Stockfish could not move.");
+    }
+  }, []);
+
+  useEffect(() => {
+    if (viewingPast || gameOver || thinking || error) {
       return;
     }
     const current = new Chess(fen);
@@ -200,61 +283,59 @@ export function PlayVsStockfish({
       return;
     }
     void requestEngineMove(fen);
-  }, [fen, playerColor, thinking, error, gameOver, requestEngineMove]);
+  }, [fen, viewingPast, gameOver, thinking, error, playerColor, requestEngineMove]);
 
   useEffect(() => {
-    if (gameOver || !humanTurn) {
-      return;
-    }
-    if (analysis?.fen === fen || analysisInFlightFenRef.current === fen) {
+    if (!shouldAnalyse || analyses[fen] || analysisInFlightFenRef.current === fen) {
       return;
     }
     const ticket = ++analysisRequestIdRef.current;
     analysisInFlightFenRef.current = fen;
-    setAnalysisLoading(true);
-    setAnalysisError(null);
+    setAnalysisError((current) => (current?.fen === fen ? null : current));
     void fetchEngineEvaluation(fen)
       .then((result) => {
         if (analysisRequestIdRef.current !== ticket) {
           return;
         }
         analysisInFlightFenRef.current = null;
-        setAnalysis({ fen: result.fen, lines: result.lines });
-        setAnalysisLoading(false);
+        setAnalyses((current) => ({ ...current, [fen]: result.lines }));
       })
       .catch((caught: unknown) => {
         if (analysisRequestIdRef.current !== ticket) {
           return;
         }
         analysisInFlightFenRef.current = null;
-        setAnalysisLoading(false);
-        setAnalysisError(
-          caught instanceof Error ? caught.message : "Could not load Stockfish's top moves.",
-        );
+        setAnalysisError({
+          fen,
+          message:
+            caught instanceof Error ? caught.message : "Could not load Stockfish's top moves.",
+        });
       });
-  }, [fen, humanTurn, gameOver, analysis, analysisRetry]);
+  }, [fen, shouldAnalyse, analyses, analysisRetry]);
 
-  const restart = () => {
-    requestIdRef.current += 1;
-    inFlightFenRef.current = null;
-    analysisRequestIdRef.current += 1;
-    analysisInFlightFenRef.current = null;
-    assessmentRequestIdRef.current += 1;
-    setFen(initialFen);
-    setMoves([]);
-    setThinking(false);
-    setError(null);
-    setInputError(null);
-    setMoveInput("");
-    setFlipped(false);
-    setGameOver(gameOverMessage(new Chess(initialFen), playerColor));
-    setAnalysis(null);
-    setAnalysisLoading(false);
-    setAnalysisError(null);
-    setAnalysisRetry((value) => value + 1);
-    setAssessment(null);
-    setAssessmentLoading(false);
-    setAssessmentError(null);
+  const goToIndex = (nextIndex: number) => {
+    setHistory((current) => ({
+      ...current,
+      index: Math.max(0, Math.min(current.fens.length - 1, nextIndex)),
+    }));
+  };
+
+  const stepBack = () => {
+    setHistory((current) => ({ ...current, index: Math.max(0, current.index - 1) }));
+  };
+
+  const stepForward = () => {
+    setHistory((current) => ({
+      ...current,
+      index: Math.min(Math.max(0, current.fens.length - 1), current.index + 1),
+    }));
+  };
+
+  const goLive = () => {
+    setHistory((current) => ({
+      ...current,
+      index: Math.max(0, current.fens.length - 1),
+    }));
   };
 
   const commitHumanMove = (from: string, to: string, promotion = "q"): boolean => {
@@ -270,10 +351,10 @@ export function PlayVsStockfish({
       return false;
     }
     const uci = `${move.from}${move.to}${move.promotion ?? ""}`;
-    setFen(nextBoard.fen());
-    setMoves((current) => [...current, { uci, san: move.san, player: "you" }]);
+    setHistory((current) =>
+      appendStep(current, preFen, { uci, san: move.san, player: "you" }, nextBoard.fen()),
+    );
     setInputError(null);
-    setGameOver(gameOverMessage(nextBoard, playerColor));
 
     const ticket = ++assessmentRequestIdRef.current;
     setAssessment(null);
@@ -283,6 +364,11 @@ export function PlayVsStockfish({
       .then((result) => {
         if (assessmentRequestIdRef.current !== ticket) {
           return;
+        }
+        if (result.lines.length) {
+          setAnalyses((current) =>
+            current[preFen] ? current : { ...current, [preFen]: result.lines },
+          );
         }
         setAssessment(result.played ?? null);
         setAssessmentLoading(false);
@@ -318,175 +404,227 @@ export function PlayVsStockfish({
     setMoveInput("");
   };
 
-  const status = gameOver
-    ? gameOver
-    : thinking
-      ? "Stockfish is thinking…"
-      : humanTurn
-        ? "Your move"
-        : "Stockfish to move";
+  const status = viewingPast
+    ? `Reviewing move ${history.index} of ${history.moves.length}`
+    : gameOver
+      ? gameOver
+      : thinking
+        ? "Stockfish is thinking…"
+        : humanTurn
+          ? "Your move"
+          : "Stockfish to move";
 
   return (
-    <section className="space-y-3">
-      <Board
-        fen={fen}
-        orientation={orientation}
-        highlight={lastMoveHighlight}
-        interactive={humanTurn && !thinking && !gameOver}
-        animationDuration={300}
-        onMove={(from, to) => commitHumanMove(from, to)}
-        onFlip={() => setFlipped((value) => !value)}
-        label={label}
-      />
-
-      <div className="card">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h2 className="text-sm font-semibold">Play against Stockfish</h2>
-            <p className="mt-1 text-xs text-ink-muted">
-              You play {playerColor}; Stockfish replies automatically.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button type="button" className="btn-secondary text-xs" onClick={restart}>
-              Restart position
-            </button>
-            {onExit ? (
-              <button type="button" className="btn-secondary text-xs" onClick={onExit}>
-                {exitLabel}
-              </button>
-            ) : null}
-          </div>
-        </div>
-
-        <div className="mt-3 flex flex-wrap items-center gap-2">
-          <span
-            className={`chip ${gameOver ? "border-accent/40 text-accent" : ""}`}
-            role="status"
-            aria-live="polite"
+    <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="space-y-3">
+        <Board
+          fen={fen}
+          orientation={orientation}
+          arrows={arrows}
+          highlight={lastMoveHighlight}
+          interactive={humanTurn && !thinking && !gameOver}
+          animationDuration={300}
+          onMove={(from, to) => commitHumanMove(from, to)}
+          onFlip={() => setFlipped((value) => !value)}
+          label={label}
+        />
+        <div className="flex flex-wrap items-center justify-center gap-2">
+          <button
+            type="button"
+            className="btn-secondary px-2 py-1 text-xs"
+            onClick={stepBack}
+            disabled={history.index <= 0}
+            aria-label="Previous move"
           >
-            {status}
+            ← Back
+          </button>
+          <span className="chip" aria-live="polite">
+            Move {history.index}/{history.moves.length}
           </span>
-          {lastMove ? (
-            <span className="chip">
-              last: {lastMove.player === "you" ? "You" : "Stockfish"} {lastMove.san}
+          <button
+            type="button"
+            className="btn-secondary px-2 py-1 text-xs"
+            onClick={stepForward}
+            disabled={!viewingPast}
+            aria-label="Next move"
+          >
+            Forward →
+          </button>
+          {viewingPast ? (
+            <button type="button" className="btn-secondary px-2 py-1 text-xs" onClick={goLive}>
+              Live position
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      <aside className="space-y-4">
+        <div className="card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold">Play against Stockfish</h2>
+              <p className="mt-1 text-xs text-ink-muted">
+                You play {playerColor}; Stockfish replies automatically.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button type="button" className="btn-secondary text-xs" onClick={resetPlay}>
+                Restart position
+              </button>
+              {onExit ? (
+                <button type="button" className="btn-secondary text-xs" onClick={onExit}>
+                  {exitLabel}
+                </button>
+              ) : null}
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <span
+              className={`chip ${gameOver ? "border-accent/40 text-accent" : ""}`}
+              role="status"
+              aria-live="polite"
+            >
+              {status}
             </span>
+            {lastMoveLabel ? <span className="chip">last: {lastMoveLabel}</span> : null}
+          </div>
+
+          {showTopPlays ? (
+            <div className="mt-3 rounded-lg border border-white/10 bg-surface/40 p-3">
+              <h3 className="text-xs font-semibold">Stockfish&apos;s top plays</h3>
+              {viewingPast ? (
+                <p className="mt-1 text-[11px] text-ink-muted">
+                  For the position after move {history.index} of {history.moves.length}.
+                </p>
+              ) : null}
+              {positionOver ? (
+                <p className="mt-2 text-xs text-ink-muted">This position is already over.</p>
+              ) : analysisLoading ? (
+                <p className="mt-2 text-xs text-ink-muted" aria-live="polite">
+                  Checking Stockfish&apos;s top plays…
+                </p>
+              ) : currentAnalysisError ? (
+                <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-danger">
+                  <span>{currentAnalysisError}</span>
+                  <button
+                    type="button"
+                    className="btn-secondary text-xs"
+                    onClick={() => {
+                      setAnalysisError((current) => (current?.fen === fen ? null : current));
+                      setAnalysisRetry((value) => value + 1);
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>
+              ) : topLines.length ? (
+                <ol className="mt-2 space-y-1 text-sm">
+                  {topLines.map((line) => (
+                    <li key={line.uci} className="flex items-center justify-between gap-2">
+                      <span>
+                        <span className="mr-2 text-xs text-ink-muted">{line.rank}.</span>
+                        <span className="font-medium">{line.san}</span>
+                      </span>
+                      <span className="flex items-center gap-2 text-xs text-ink-muted">
+                        <span className="font-mono">
+                          {formatEngineScore(line.score, sideToMove)}
+                        </span>
+                        {line.rank === 1 ? <span className="chip">Best</span> : null}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              ) : null}
+            </div>
+          ) : null}
+
+          <form className="mt-3 flex gap-2" onSubmit={onMoveInput}>
+            <label htmlFor="play-move-input" className="sr-only">
+              Move in UCI or SAN notation
+            </label>
+            <input
+              id="play-move-input"
+              value={moveInput}
+              onChange={(event) => setMoveInput(event.target.value)}
+              placeholder="e2e4 or Nf3"
+              className="w-full rounded-lg border border-white/15 bg-surface px-3 py-2 text-sm"
+              disabled={!humanTurn || thinking || Boolean(gameOver)}
+            />
+            <button
+              type="submit"
+              className="btn-primary"
+              disabled={!humanTurn || thinking || Boolean(gameOver)}
+            >
+              Play
+            </button>
+          </form>
+
+          {inputError ? (
+            <p className="mt-2 text-sm text-danger" role="alert">
+              {inputError}
+            </p>
+          ) : null}
+
+          {error ? (
+            <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 p-2 text-sm text-danger">
+              <span>{error}</span>
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                onClick={() => {
+                  setError(null);
+                }}
+              >
+                Retry
+              </button>
+            </div>
+          ) : null}
+
+          {!viewingPast && assessmentLoading ? (
+            <p className="mt-3 text-xs text-ink-muted" aria-live="polite">
+              Rating your move with Stockfish…
+            </p>
+          ) : null}
+
+          {!viewingPast && assessmentError ? (
+            <p className="mt-2 rounded-lg border border-danger/40 bg-danger/10 p-2 text-xs text-danger">
+              {assessmentError}
+            </p>
+          ) : null}
+
+          {!viewingPast && assessment ? (
+            <div
+              className={`mt-3 rounded-lg border p-3 ${
+                assessment.played_best ? "border-accent/40 bg-accent/5" : "border-white/10"
+              }`}
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <ClassificationBadge classification={assessment.classification} showLabel />
+                <span className="text-sm font-semibold">{assessment.san}</span>
+              </div>
+              <p className="mt-1 text-sm">{assessmentMessage(assessment)}</p>
+            </div>
+          ) : null}
+
+          {history.moves.length === 0 ? (
+            <p className="mt-3 text-xs text-ink-muted">
+              Drag a piece or type a move (UCI like e2e4, or SAN like Nf3) and press Enter.
+            </p>
           ) : null}
         </div>
 
-        {humanTurn ? (
-          <div className="mt-3 rounded-lg border border-white/10 bg-surface/40 p-3">
-            <h3 className="text-xs font-semibold">Stockfish&apos;s top plays</h3>
-            {analysisLoading ? (
-              <p className="mt-2 text-xs text-ink-muted" aria-live="polite">
-                Checking Stockfish&apos;s top plays…
-              </p>
-            ) : analysisError ? (
-              <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-danger">
-                <span>{analysisError}</span>
-                <button
-                  type="button"
-                  className="btn-secondary text-xs"
-                  onClick={() => setAnalysisRetry((value) => value + 1)}
-                >
-                  Retry
-                </button>
-              </div>
-            ) : topLines.length ? (
-              <ol className="mt-2 space-y-1 text-sm">
-                {topLines.map((line) => (
-                  <li key={line.uci} className="flex items-center justify-between gap-2">
-                    <span>
-                      <span className="mr-2 text-xs text-ink-muted">{line.rank}.</span>
-                      <span className="font-medium">{line.san}</span>
-                    </span>
-                    <span className="flex items-center gap-2 text-xs text-ink-muted">
-                      <span className="font-mono">{formatEngineScore(line.score, sideToMove)}</span>
-                      {line.rank === 1 ? <span className="chip">Best</span> : null}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            ) : null}
-          </div>
-        ) : null}
-
-        <form className="mt-3 flex gap-2" onSubmit={onMoveInput}>
-          <label htmlFor="play-move-input" className="sr-only">
-            Move in UCI or SAN notation
-          </label>
-          <input
-            id="play-move-input"
-            value={moveInput}
-            onChange={(event) => setMoveInput(event.target.value)}
-            placeholder="e2e4 or Nf3"
-            className="w-full rounded-lg border border-white/15 bg-surface px-3 py-2 text-sm"
-            disabled={!humanTurn || thinking || Boolean(gameOver)}
+        {history.moves.length > 0 ? (
+          <DrillMoveHistory
+            startFen={history.fens[0] ?? initialFen}
+            sans={moveSans}
+            currentIndex={history.index}
+            pastMoves={0}
+            onSelect={goToIndex}
+            description="Click any move to review that position. Stockfish's top plays follow the position you're viewing."
           />
-          <button
-            type="submit"
-            className="btn-primary"
-            disabled={!humanTurn || thinking || Boolean(gameOver)}
-          >
-            Play
-          </button>
-        </form>
-
-        {inputError ? (
-          <p className="mt-2 text-sm text-danger" role="alert">
-            {inputError}
-          </p>
         ) : null}
-
-        {error ? (
-          <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-danger/40 bg-danger/10 p-2 text-sm text-danger">
-            <span>{error}</span>
-            <button
-              type="button"
-              className="btn-secondary text-xs"
-              onClick={() => {
-                setError(null);
-              }}
-            >
-              Retry
-            </button>
-          </div>
-        ) : null}
-
-        {assessmentLoading ? (
-          <p className="mt-3 text-xs text-ink-muted" aria-live="polite">
-            Rating your move with Stockfish…
-          </p>
-        ) : null}
-
-        {assessmentError ? (
-          <p className="mt-2 rounded-lg border border-danger/40 bg-danger/10 p-2 text-xs text-danger">
-            {assessmentError}
-          </p>
-        ) : null}
-
-        {assessment ? (
-          <div
-            className={`mt-3 rounded-lg border p-3 ${
-              assessment.played_best ? "border-accent/40 bg-accent/5" : "border-white/10"
-            }`}
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <ClassificationBadge classification={assessment.classification} showLabel />
-              <span className="text-sm font-semibold">{assessment.san}</span>
-            </div>
-            <p className="mt-1 text-sm">{assessmentMessage(assessment)}</p>
-          </div>
-        ) : null}
-
-        {line ? (
-          <p className="mt-3 font-mono text-sm">{line}</p>
-        ) : (
-          <p className="mt-3 text-xs text-ink-muted">
-            Drag a piece or type a move (UCI like e2e4, or SAN like Nf3) and press Enter.
-          </p>
-        )}
-      </div>
+      </aside>
     </section>
   );
 }

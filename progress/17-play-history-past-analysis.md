@@ -1,0 +1,15 @@
+# Keep-playing layout, history review and past-position top plays — done
+
+- Keep playing now uses the same two-column layout as drills: board + move
+  navigation on the left, Stockfish controls and move history on the right.
+- The full move history (source-game opening, drill line and continued play) is
+  passed into the play board. Moves are clickable, and Back / Forward / Live
+  controls step through past positions.
+- Stockfish's top plays update for whichever position is displayed, including
+  past positions and positions where either side is to move. Scores are shown
+  from the side-to-move's point of view, and the top move gets a board arrow.
+- Playing or entering moves is disabled while reviewing a past position; use
+  Live position (or jump to the latest move) to continue the game.
+- Evaluations are computed on the fly through the existing `/api/engine/evaluate`
+  endpoint (no database writes); results are only cached in browser memory for
+  the current visit so revisiting a move is instant.

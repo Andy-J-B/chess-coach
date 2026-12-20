@@ -37,6 +37,7 @@ export function DrillMoveHistory({
   pastMoves,
   onSelect,
   sourceLabel,
+  description,
 }: {
   startFen: string;
   sans: string[];
@@ -44,6 +45,7 @@ export function DrillMoveHistory({
   pastMoves: number;
   onSelect: (index: number) => void;
   sourceLabel?: string | null;
+  description?: string;
 }) {
   const rows = useMemo(() => moveRows(startFen, sans), [startFen, sans]);
   if (!sans.length && pastMoves === 0) {
@@ -70,9 +72,10 @@ export function DrillMoveHistory({
         {sourceLabel ? <span className="text-xs text-ink-muted">{sourceLabel}</span> : null}
       </div>
       <p className="mt-1 text-xs text-ink-muted">
-        {pastMoves > 0
-          ? "Moves from your game lead up to the drill position. Click any move or step back to see how you got here."
-          : "Step back through your moves from this drill."}
+        {description ??
+          (pastMoves > 0
+            ? "Moves from your game lead up to the drill position. Click any move or step back to see how you got here."
+            : "Step back through your moves from this drill.")}
       </p>
       <div className="mt-3 overflow-x-auto">
         <table className="w-full text-sm">

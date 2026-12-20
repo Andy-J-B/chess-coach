@@ -211,6 +211,9 @@ describe("Drill player", () => {
     await user.click(screen.getByRole("button", { name: "Keep playing" }));
 
     expect(await screen.findByRole("img", { name: "Drill play board" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "1. e4" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1... e5" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2. Nf3" })).toBeInTheDocument();
     expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
     const playInput = screen.getByLabelText("Move in UCI or SAN notation");
     await waitFor(() => expect(playInput).toBeEnabled());

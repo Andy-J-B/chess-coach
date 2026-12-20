@@ -340,6 +340,12 @@ export function DrillsPage() {
         <PlayVsStockfish
           initialFen={playFromFen}
           playerColor={playerColor}
+          startFen={moveHistory.fens[0] ?? scenario.fen}
+          initialMoves={moveHistory.moves.map((uci, moveIndex) => ({
+            uci,
+            san: moveSans[moveIndex] ?? uci,
+            player: "history",
+          }))}
           label="Drill play board"
           onExit={() => setPlayFromFen(null)}
           exitLabel="Back to drill"
