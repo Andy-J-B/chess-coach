@@ -81,3 +81,64 @@ export function formatSolutionLine(fen: string, moves: string[]): string {
   });
   return parts.join(" ");
 }
+
+export type HistoryMove = {
+  ply: number;
+  san: string;
+  uci: string;
+  fen_before: string;
+  fen_after: string;
+};
+
+/**
+ * Build the move history from the source game up to (but not including) the
+ * drill position. Returns an empty history if the stored game does not line up
+ * with the scenario FEN, so a bad link never corrupts the board.
+ */
+export function priorMoveHistory(
+  scenarioFen: string,
+  sourcePly: number | null | undefined,
+  moves: HistoryMove[],
+): { fens: string[]; moves: string[]; sans: string[] } {
+  const empty = { fens: [scenarioFen], moves: [], sans: [] };
+  if (!sourcePly || sourcePly <= 1) {
+    return empty;
+  }
+  const prior = [...moves].filter((move) => move.ply < sourcePly).sort((a, b) => a.ply - b.ply);
+  if (prior.length !== sourcePly - 1) {
+    return empty;
+  }
+  if (prior.some((move, index) => move.ply !== index + 1)) {
+    return empty;
+  }
+  if (prior[prior.length - 1].fen_after !== scenarioFen) {
+    return empty;
+  }
+  return {
+    fens: [prior[0].fen_before, ...prior.map((move) => move.fen_after)],
+    moves: prior.map((move) => move.uci),
+    sans: prior.map((move) => move.san),
+  };
+}
+
+/** Convert a list of UCI moves from a starting FEN into SAN notation. */
+export function sanList(startFen: string, moves: string[]): string[] {
+  if (!moves.length || startFen.split(" ").length < 4) {
+    return [];
+  }
+  const board = new Chess(startFen);
+  const sans: string[] = [];
+  for (const uci of moves) {
+    try {
+      const move = board.move({
+        from: uci.slice(0, 2),
+        to: uci.slice(2, 4),
+        promotion: uci.slice(4, 5) || "q",
+      });
+      sans.push(move.san);
+    } catch {
+      sans.push(uci);
+    }
+  }
+  return sans;
+}

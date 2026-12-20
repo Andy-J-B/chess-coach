@@ -486,19 +486,25 @@ function scenario(
   };
 }
 
+const openingScenario = scenario(
+  4,
+  "opening_repair",
+  "find_best_move",
+  ["opening_deviation", "B12"],
+  ["c2c4"],
+  ["c2c4", "d7d5"],
+  2,
+);
+// Keep this scenario's FEN/ply consistent with the mock source game so drills
+// can show the opening moves that led to the position.
+openingScenario.fen = mockGameDetail.moves[4].fen_before;
+openingScenario.source_ply = 5;
+
 export const mockScenarios: MockScenario[] = [
   scenario(1, "missed_tactic", "win_material", ["fork"], ["e2e4"], ["e2e4", "e7e5", "g1f3"], 2),
   scenario(2, "blunder_fix", "find_best_move", ["hanging_piece"], ["d2d4"], ["d2d4", "d7d5"], 3),
   scenario(3, "recurring_motif", "find_best_move", ["pin"], ["g1f3"], ["g1f3", "d7d5"], 2),
-  scenario(
-    4,
-    "opening_repair",
-    "find_best_move",
-    ["opening_deviation", "B12"],
-    ["c2c4"],
-    ["c2c4", "e7e5"],
-    2,
-  ),
+  openingScenario,
   scenario(
     5,
     "endgame_drill",

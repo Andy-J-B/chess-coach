@@ -63,6 +63,22 @@ describe("Board orientation", () => {
     expect(await screen.findByTestId("chessboard")).toHaveAttribute("data-orientation", "black");
   });
 
+  it("highlights the source game's last move leading into the drill position", async () => {
+    server.use(
+      http.get("*/api/users/:username/scenarios/queue", () => HttpResponse.json([scenario()])),
+    );
+    renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });
+    expect(await screen.findByTestId("chessboard")).toHaveAttribute("data-orientation", "black");
+    await waitFor(() =>
+      expect(chessboardProps.current?.customSquareStyles?.e4).toEqual({
+        backgroundColor: "rgb(52 211 153 / 0.35)",
+      }),
+    );
+    expect(chessboardProps.current?.customSquareStyles?.e2).toEqual({
+      backgroundColor: "rgb(52 211 153 / 0.35)",
+    });
+  });
+
   it("highlights the last played move on the drill board", async () => {
     const user = userEvent.setup();
     renderRoute(<DrillsPage />, { route: "/u/demo/drills", path: "/u/:username/drills" });

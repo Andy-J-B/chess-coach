@@ -2,14 +2,22 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Chess } from "chess.js";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { AttemptResult } from "@/api/client";
-import { useAttempt, useHint, useScenarioQueue } from "@/api/queries";
+import { useAttempt, useGame, useHint, useScenarioQueue } from "@/api/queries";
 import { Board } from "@/components/Board";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Loading } from "@/components/Loading";
+import { DrillMoveHistory } from "@/components/DrillMoveHistory";
 import { PlayVsStockfish } from "@/components/PlayVsStockfish";
 import { TagChip } from "@/components/TagChip";
 import { orientationFor, oppositeOrientation } from "@/lib/board";
-import { applyUci, formatSolutionLine, lineHistory, parseMoveInput } from "@/lib/chessMoves";
+import {
+  applyUci,
+  formatSolutionLine,
+  lineHistory,
+  parseMoveInput,
+  priorMoveHistory,
+  sanList,
+} from "@/lib/chessMoves";
 import { parseDrillFocus } from "@/lib/drillFocus";
 
 type Stats = {
@@ -69,10 +77,23 @@ export function DrillsPage() {
 
   const scenario = scenarios[index];
   scenarioId.current = scenario?.id ?? null;
+  const sourceGame = useGame(scenario?.source_game_id ?? null);
+  const past = useMemo(
+    () =>
+      scenario && scenario.source_game_id && scenario.source_ply && sourceGame.data
+        ? priorMoveHistory(scenario.fen, scenario.source_ply, sourceGame.data.moves)
+        : null,
+    [scenario, sourceGame.data],
+  );
+  const pastMoves = past?.moves.length ?? 0;
   const liveFen = moveHistory.fens[moveHistory.fens.length - 1] ?? scenario?.fen ?? "";
   const boardFen = moveHistory.fens[moveHistory.index] ?? scenario?.fen ?? "";
   const viewingPast = moveHistory.index < moveHistory.fens.length - 1;
   const moveCount = Math.max(0, moveHistory.fens.length - 1);
+  const moveSans = useMemo(
+    () => sanList(moveHistory.fens[0] ?? scenario?.fen ?? "start", moveHistory.moves),
+    [moveHistory.fens, moveHistory.moves, scenario?.fen],
+  );
 
   useEffect(() => {
     if (!Number.isFinite(requestedScenario) || requestedScenario <= 0 || !scenarios.length) {
@@ -107,6 +128,30 @@ export function DrillsPage() {
     startedAt.current = performance.now();
     moveInputRef.current?.focus();
   }, [scenario]);
+
+  useEffect(() => {
+    if (!scenario || !past || past.moves.length === 0) {
+      return;
+    }
+    setMoveHistory((current) => {
+      if (
+        current.fens.length >= past.fens.length &&
+        current.fens[0] === past.fens[0] &&
+        current.fens[past.fens.length - 1] === scenario.fen
+      ) {
+        return current;
+      }
+      if (current.fens[0] !== scenario.fen) {
+        return current;
+      }
+      const added = past.moves.length;
+      return {
+        fens: [...past.fens, ...current.fens.slice(1)],
+        moves: [...past.moves, ...current.moves],
+        index: current.index + added,
+      };
+    });
+  }, [past, scenario]);
 
   useEffect(() => {
     return () => {
@@ -470,7 +515,14 @@ export function DrillsPage() {
           setFeedback({ correct: false, text: result.feedback });
           const line = result.solution_pv ?? [];
           if (line.length) {
-            setMoveHistory({ ...lineHistory(scenario.fen, line), index: 0 });
+            const lineHist = lineHistory(scenario.fen, line);
+            const prefixFens = past && past.moves.length ? past.fens : [scenario.fen];
+            const prefixMoves = past && past.moves.length ? past.moves : [];
+            setMoveHistory({
+              fens: [...prefixFens, ...lineHist.fens.slice(1)],
+              moves: [...prefixMoves, ...lineHist.moves],
+              index: prefixMoves.length,
+            });
           }
         },
       },
@@ -540,6 +592,32 @@ export function DrillsPage() {
           </div>
           {pendingOpponent ? (
             <p className="mt-2 text-center text-xs text-ink-muted">Opponent is moving…</p>
+          ) : null}
+          {pastMoves > 0 || moveSans.length > 0 ? (
+            <div className="mt-4 text-left">
+              <DrillMoveHistory
+                startFen={moveHistory.fens[0] ?? scenario.fen}
+                sans={moveSans}
+                currentIndex={moveHistory.index}
+                pastMoves={pastMoves}
+                onSelect={(nextIndex) =>
+                  setMoveHistory((current) => ({
+                    ...current,
+                    index: Math.max(0, Math.min(current.fens.length - 1, nextIndex)),
+                  }))
+                }
+                sourceLabel={
+                  sourceGame.data
+                    ? [
+                        sourceGame.data.opponent ? `vs ${sourceGame.data.opponent}` : null,
+                        sourceGame.data.opening_name,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+                    : null
+                }
+              />
+            </div>
           ) : null}
         </section>
 

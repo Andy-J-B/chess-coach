@@ -138,6 +138,34 @@ describe("Drill player", () => {
     expect(screen.getByText("B12")).toBeInTheDocument();
   });
 
+  it("shows the source game's opening moves leading up to the drill position", async () => {
+    const user = userEvent.setup();
+    renderRoute(<DrillsPage />, {
+      route: "/u/demo/drills?scenario=4",
+      path: "/u/:username/drills",
+    });
+
+    expect(await screen.findByRole("heading", { name: "Move history" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "1. e4" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "1... e5" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2. Nf3" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "2... Nc6" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Drill position" })).toHaveAttribute(
+      "aria-current",
+      "true",
+    );
+    expect(screen.getByText("Move 4/4")).toBeInTheDocument();
+    expect(screen.getByText(/vs RookRaider · Italian Game/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "1. e4" }));
+    expect(screen.getByText("Move 1/4")).toBeInTheDocument();
+    expect(screen.getByLabelText("Move in UCI or SAN notation")).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Drill position" }));
+    expect(screen.getByText("Move 4/4")).toBeInTheDocument();
+    expect(screen.getByLabelText("Move in UCI or SAN notation")).toBeEnabled();
+  });
+
   it("filters the queue to an opening weakness", async () => {
     renderRoute(<DrillsPage />, {
       route: "/u/demo/drills?focus=opening%3AB12%3Ablack",
