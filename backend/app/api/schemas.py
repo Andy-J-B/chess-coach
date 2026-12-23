@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -18,6 +18,7 @@ from app.core.types import (
     SkillDimensionScore,
     WeaknessItem,
 )
+from app.core.types import Color as PlayerColor
 
 Color = str
 
@@ -208,6 +209,65 @@ class HealthResponse(BaseModel):
     stockfish: bool
 
 
+class OpeningSummary(BaseModel):
+    id: str
+    eco: str
+    name: str
+    summary: str
+    line_count: int
+    variations: list[str]
+
+
+class OpeningList(BaseModel):
+    items: list[OpeningSummary]
+
+
+class OpeningMove(BaseModel):
+    uci: str
+    san: str
+
+
+class OpeningState(BaseModel):
+    opening_id: str
+    opening_name: str
+    line_name: str
+    player_color: PlayerColor
+    fen: str
+    side_to_move: PlayerColor
+    history_uci: list[str]
+    history_san: list[str]
+    last_move: OpeningMove | None = None
+    status: Literal["your_move", "complete"]
+
+
+class OpeningStartRequest(BaseModel):
+    player_color: PlayerColor
+    avoid_uci: str | None = None
+
+
+class OpeningMoveRequest(BaseModel):
+    player_color: PlayerColor
+    history_uci: list[str] = Field(default_factory=list)
+    move_uci: str = Field(min_length=1)
+    avoid_uci: str | None = None
+
+
+class OpeningMoveResponse(BaseModel):
+    accepted: bool
+    feedback: str
+    state: OpeningState
+    attempted_move: OpeningMove | None = None
+
+
+class OpeningHintRequest(BaseModel):
+    player_color: PlayerColor
+    history_uci: list[str] = Field(default_factory=list)
+
+
+class OpeningHintResponse(BaseModel):
+    moves: list[OpeningMove]
+
+
 class ProfileSummaryResponse(BaseModel):
     summary: CoachExplanation
 
@@ -228,6 +288,15 @@ __all__ = [
     "JobOut",
     "MistakesResponse",
     "MoveOut",
+    "OpeningHintRequest",
+    "OpeningHintResponse",
+    "OpeningList",
+    "OpeningMove",
+    "OpeningMoveRequest",
+    "OpeningMoveResponse",
+    "OpeningStartRequest",
+    "OpeningState",
+    "OpeningSummary",
     "PlayedMoveAssessment",
     "ProfileSummaryResponse",
     "ScenarioGenerateRequest",

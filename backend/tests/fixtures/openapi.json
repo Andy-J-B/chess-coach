@@ -1273,6 +1273,303 @@
         "title": "MoveOut",
         "type": "object"
       },
+      "OpeningHintRequest": {
+        "properties": {
+          "history_uci": {
+            "items": {
+              "type": "string"
+            },
+            "title": "History Uci",
+            "type": "array"
+          },
+          "player_color": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Player Color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player_color"
+        ],
+        "title": "OpeningHintRequest",
+        "type": "object"
+      },
+      "OpeningHintResponse": {
+        "properties": {
+          "moves": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningMove"
+            },
+            "title": "Moves",
+            "type": "array"
+          }
+        },
+        "required": [
+          "moves"
+        ],
+        "title": "OpeningHintResponse",
+        "type": "object"
+      },
+      "OpeningList": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OpeningSummary"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "title": "OpeningList",
+        "type": "object"
+      },
+      "OpeningMove": {
+        "properties": {
+          "san": {
+            "title": "San",
+            "type": "string"
+          },
+          "uci": {
+            "title": "Uci",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uci",
+          "san"
+        ],
+        "title": "OpeningMove",
+        "type": "object"
+      },
+      "OpeningMoveRequest": {
+        "properties": {
+          "avoid_uci": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Uci"
+          },
+          "history_uci": {
+            "items": {
+              "type": "string"
+            },
+            "title": "History Uci",
+            "type": "array"
+          },
+          "move_uci": {
+            "minLength": 1,
+            "title": "Move Uci",
+            "type": "string"
+          },
+          "player_color": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Player Color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player_color",
+          "move_uci"
+        ],
+        "title": "OpeningMoveRequest",
+        "type": "object"
+      },
+      "OpeningMoveResponse": {
+        "properties": {
+          "accepted": {
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "attempted_move": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningMove"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "feedback": {
+            "title": "Feedback",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/OpeningState"
+          }
+        },
+        "required": [
+          "accepted",
+          "feedback",
+          "state"
+        ],
+        "title": "OpeningMoveResponse",
+        "type": "object"
+      },
+      "OpeningStartRequest": {
+        "properties": {
+          "avoid_uci": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avoid Uci"
+          },
+          "player_color": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Player Color",
+            "type": "string"
+          }
+        },
+        "required": [
+          "player_color"
+        ],
+        "title": "OpeningStartRequest",
+        "type": "object"
+      },
+      "OpeningState": {
+        "properties": {
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "history_san": {
+            "items": {
+              "type": "string"
+            },
+            "title": "History San",
+            "type": "array"
+          },
+          "history_uci": {
+            "items": {
+              "type": "string"
+            },
+            "title": "History Uci",
+            "type": "array"
+          },
+          "last_move": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpeningMove"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "line_name": {
+            "title": "Line Name",
+            "type": "string"
+          },
+          "opening_id": {
+            "title": "Opening Id",
+            "type": "string"
+          },
+          "opening_name": {
+            "title": "Opening Name",
+            "type": "string"
+          },
+          "player_color": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Player Color",
+            "type": "string"
+          },
+          "side_to_move": {
+            "enum": [
+              "white",
+              "black"
+            ],
+            "title": "Side To Move",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "your_move",
+              "complete"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "opening_id",
+          "opening_name",
+          "line_name",
+          "player_color",
+          "fen",
+          "side_to_move",
+          "history_uci",
+          "history_san",
+          "status"
+        ],
+        "title": "OpeningState",
+        "type": "object"
+      },
+      "OpeningSummary": {
+        "properties": {
+          "eco": {
+            "title": "Eco",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "line_count": {
+            "title": "Line Count",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "summary": {
+            "title": "Summary",
+            "type": "string"
+          },
+          "variations": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Variations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "eco",
+          "name",
+          "summary",
+          "line_count",
+          "variations"
+        ],
+        "title": "OpeningSummary",
+        "type": "object"
+      },
       "PlayedMoveAssessment": {
         "properties": {
           "best_san": {
@@ -2060,6 +2357,183 @@
         "summary": "Explain",
         "tags": [
           "moves"
+        ]
+      }
+    },
+    "/api/openings": {
+      "get": {
+        "operationId": "list_openings_api_openings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningList"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Openings",
+        "tags": [
+          "openings"
+        ]
+      }
+    },
+    "/api/openings/{opening_id}/hint": {
+      "post": {
+        "operationId": "opening_hint_api_openings__opening_id__hint_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "opening_id",
+            "required": true,
+            "schema": {
+              "title": "Opening Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpeningHintRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningHintResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Opening Hint",
+        "tags": [
+          "openings"
+        ]
+      }
+    },
+    "/api/openings/{opening_id}/moves": {
+      "post": {
+        "operationId": "play_opening_move_api_openings__opening_id__moves_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "opening_id",
+            "required": true,
+            "schema": {
+              "title": "Opening Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpeningMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningMoveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Play Opening Move",
+        "tags": [
+          "openings"
+        ]
+      }
+    },
+    "/api/openings/{opening_id}/start": {
+      "post": {
+        "operationId": "start_opening_api_openings__opening_id__start_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "opening_id",
+            "required": true,
+            "schema": {
+              "title": "Opening Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpeningStartRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpeningState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Opening",
+        "tags": [
+          "openings"
         ]
       }
     },
