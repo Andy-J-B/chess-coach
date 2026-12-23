@@ -137,4 +137,71 @@ describe("Openings trainer", () => {
     expect(await screen.findByRole("button", { name: "1... d5" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "1... c5" })).not.toBeInTheDocument();
   });
+
+  it("continues a completed opening line against Stockfish and can return to the line", async () => {
+    const user = userEvent.setup();
+    renderOpenings();
+
+    const input = await moveInput();
+    for (const move of ["e4", "d4", "exd5"]) {
+      await user.clear(input);
+      await user.type(input, `${move}{Enter}`);
+      await screen.findByText(`${move} is in the Caro-Kann Defense book.`);
+      if (move !== "exd5") {
+        await waitFor(() => expect(input).toBeEnabled());
+      }
+    }
+
+    await screen.findByText("Line complete");
+    await user.click(screen.getByRole("button", { name: "Continue vs Stockfish" }));
+
+    expect(
+      await screen.findByRole("img", { name: "Opening continuation board" }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "3. exd5" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "3... cxd5" })).toBeInTheDocument();
+    expect(screen.getByText(/The book line ended here/)).toBeInTheDocument();
+    expect(await screen.findByText("Stockfish's top plays")).toBeInTheDocument();
+
+    const continuationInput = screen.getByLabelText("Move in UCI or SAN notation");
+    await waitFor(() => expect(continuationInput).toBeEnabled());
+    await user.type(continuationInput, "Nf3{Enter}");
+    expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "4. Nf3" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Back to opening" }));
+    expect(await screen.findByText("Line complete")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue vs Stockfish" })).toBeInTheDocument();
+    expect(screen.getByRole("img", { name: "Opening trainer board" })).toBeInTheDocument();
+  });
+
+  it("lets Stockfish move first when continuing from a completed line on its turn", async () => {
+    const user = userEvent.setup();
+    renderOpenings();
+
+    await screen.findByRole("img", { name: "Opening trainer board" });
+    await user.click(screen.getByRole("button", { name: /French Defense/ }));
+    await user.click(screen.getByRole("tab", { name: "black" }));
+
+    const input = await moveInput();
+    for (const move of ["e6", "d5", "Bb4"]) {
+      await user.clear(input);
+      await user.type(input, `${move}{Enter}`);
+      await screen.findByText(`${move} is in the French Defense book.`);
+      if (move !== "Bb4") {
+        await waitFor(() => expect(input).toBeEnabled());
+      }
+    }
+
+    await screen.findByText("Line complete");
+    await user.click(screen.getByRole("button", { name: "Continue vs Stockfish" }));
+
+    expect(
+      await screen.findByRole("img", { name: "Opening continuation board" }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "3... Bb4" })).toBeInTheDocument();
+    const continuationInput = screen.getByLabelText("Move in UCI or SAN notation");
+    await waitFor(() => expect(continuationInput).toBeEnabled());
+  });
 });

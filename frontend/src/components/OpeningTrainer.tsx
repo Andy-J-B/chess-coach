@@ -7,6 +7,7 @@ import { Board } from "@/components/Board";
 import { DrillMoveHistory } from "@/components/DrillMoveHistory";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { Loading } from "@/components/Loading";
+import { PlayVsStockfish } from "@/components/PlayVsStockfish";
 import { oppositeOrientation } from "@/lib/board";
 import { lineHistory, parseMoveInput } from "@/lib/chessMoves";
 
@@ -45,6 +46,7 @@ export function OpeningTrainer({
   const [flipped, setFlipped] = useState(false);
   const [viewPly, setViewPly] = useState<number | null>(null);
   const [avoidPlan, setAvoidPlan] = useState<AvoidPlan | null>(null);
+  const [continuing, setContinuing] = useState(false);
   const requestSeq = useRef(0);
   const moveMutation = usePlayOpeningMove();
   const hintMutation = useOpeningBookMoves();
@@ -62,6 +64,7 @@ export function OpeningTrainer({
       setMoveInput("");
       setViewPly(null);
       setAvoidPlan(options.plan ?? null);
+      setContinuing(false);
       try {
         const next = await startOpening(opening.id, playerColor, options.avoidUci ?? null);
         if (seq !== requestSeq.current) {
@@ -270,6 +273,45 @@ export function OpeningTrainer({
         ? "Coach is replying…"
         : "Your move";
 
+  if (continuing) {
+    return (
+      <div className="space-y-4">
+        <div className="card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-xs uppercase tracking-[0.2em] text-accent">
+                Opening trainer · Continue vs Stockfish
+              </p>
+              <h2 className="mt-1 text-lg font-semibold">{opening.name}</h2>
+              <p className="mt-1 text-xs text-ink-muted">{state.line_name}</p>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              <span className="chip">{opening.eco}</span>
+              <span className="chip">as {playerColor}</span>
+            </div>
+          </div>
+          <p className="mt-2 text-sm text-ink-muted">
+            The book line ended here. Keep playing from this position against Stockfish with
+            top-move analysis and move ratings.
+          </p>
+        </div>
+        <PlayVsStockfish
+          initialFen={state.fen}
+          startFen={START_FEN}
+          playerColor={playerColor}
+          initialMoves={state.history_uci.map((uci, index) => ({
+            uci,
+            san: state.history_san[index] ?? uci,
+            player: "history",
+          }))}
+          label="Opening continuation board"
+          onExit={() => setContinuing(false)}
+          exitLabel="Back to opening"
+        />
+      </div>
+    );
+  }
+
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
       <section>
@@ -332,9 +374,18 @@ export function OpeningTrainer({
             {statusText}
           </p>
           {state.status === "complete" ? (
-            <p className="mt-2 rounded-lg border border-success/40 bg-success/10 p-2 text-sm">
-              Line complete: {state.line_name}. Restart to try another branch or switch sides.
-            </p>
+            <div className="mt-2 rounded-lg border border-success/40 bg-success/10 p-2">
+              <p className="text-sm">
+                Line complete: {state.line_name}. Restart to try another branch or switch sides.
+              </p>
+              <button
+                type="button"
+                className="btn-primary mt-2 text-xs"
+                onClick={() => setContinuing(true)}
+              >
+                Continue vs Stockfish
+              </button>
+            </div>
           ) : null}
 
           <form className="mt-3 flex gap-2" onSubmit={onMoveInput}>
