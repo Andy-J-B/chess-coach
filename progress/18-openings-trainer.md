@@ -21,3 +21,12 @@
 - Restart variation works for both a coach leading move (passed to start) and
   later coach replies (passed as `avoid_uci` when the player reaches the same
   history length on their next move).
+
+## Follow-up: continue vs Stockfish after the opening
+
+- A completed opening line now shows **Continue vs Stockfish**, handing the
+  final position and full book history to `PlayVsStockfish`.
+- Stockfish replies automatically when it is its turn after the book ended;
+  the player gets top plays, move ratings, history review, and position restart.
+- **Back to opening** returns to the completed trainer state.
+- Added unit tests for both sides continuing and extended the e2e smoke flow.

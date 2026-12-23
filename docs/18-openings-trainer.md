@@ -44,6 +44,11 @@ Stockfish, or LLM calls are involved.
     while reviewing.
   - **Restart** starts a fresh session and passes the coach's previous reply as
     `avoid_uci` so the coach varies the line when another branch exists.
+  - Once a line is complete, **Continue vs Stockfish** hands the final position
+    and full opening move history to the shared `PlayVsStockfish` component, so
+    the player can keep playing with Stockfish top plays and move ratings from
+    where the book ended. If it is Stockfish's turn, it moves automatically;
+    **Back to opening** returns to the completed book line.
 - Mock mode mirrors the backend book in `frontend/src/mocks/openings.json` and
   implements the same deterministic graph/start/move/hint behavior in
   `frontend/src/mocks/openings.ts`, wired into MSW handlers.
