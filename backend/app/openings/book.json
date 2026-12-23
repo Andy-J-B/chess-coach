@@ -1,0 +1,157 @@
+[
+  {
+    "id": "caro-kann",
+    "eco": "B10",
+    "name": "Caro-Kann Defense",
+    "summary": "A solid reply to 1.e4 built on 1...c6 and 2...d5, with a sound pawn structure and clear piece play.",
+    "lines": [
+      { "name": "Advance Variation", "moves": ["e4", "c6", "d4", "d5", "e5", "Bf5", "Nf3", "e6"] },
+      { "name": "Classical Variation", "moves": ["e4", "c6", "d4", "d5", "Nc3", "dxe4", "Nxe4", "Bf5", "Nf3", "Nd7"] },
+      { "name": "Exchange Variation", "moves": ["e4", "c6", "d4", "d5", "exd5", "cxd5"] },
+      { "name": "Two Knights Variation", "moves": ["e4", "c6", "Nf3", "d5", "Nc3", "Bg4"] },
+      { "name": "Panov Attack", "moves": ["e4", "c6", "d4", "d5", "c4", "e6"] },
+      { "name": "Advance Variation, 3...c5", "moves": ["e4", "c6", "d4", "d5", "e5", "c5", "Nf3", "Nc6"] },
+      { "name": "Classical Variation, 4...Nd7", "moves": ["e4", "c6", "d4", "d5", "Nc3", "dxe4", "Nxe4", "Nd7", "Nf3", "Ngf6"] }
+    ]
+  },
+  {
+    "id": "sicilian-defense",
+    "eco": "B20",
+    "name": "Sicilian Defense",
+    "summary": "The sharpest reply to 1.e4: 1...c5 fights for the centre asymmetrically and creates unbalanced play.",
+    "lines": [
+      { "name": "Najdorf Variation", "moves": ["e4", "c5", "Nf3", "d6", "d4", "cxd4", "Nxd4", "Nf6", "Nc3", "a6"] },
+      { "name": "Classical Variation", "moves": ["e4", "c5", "Nf3", "Nc6", "d4", "cxd4", "Nxd4", "Nf6", "Nc3", "d6"] },
+      { "name": "Alapin Variation", "moves": ["e4", "c5", "c3", "Nf6", "e5", "Nd5"] },
+      { "name": "Closed Variation", "moves": ["e4", "c5", "Nc3", "Nc6", "g3", "g6", "Bg2", "Bg7"] },
+      { "name": "Smith-Morra Gambit", "moves": ["e4", "c5", "d4", "cxd4", "c3", "dxc3", "Nxc3"] }
+    ]
+  },
+  {
+    "id": "french-defense",
+    "eco": "C00",
+    "name": "French Defense",
+    "summary": "A compact, counterattacking defence to 1.e4 with 1...e6 and 2...d5, challenging White's centre immediately.",
+    "lines": [
+      { "name": "Advance Variation", "moves": ["e4", "e6", "d4", "d5", "e5", "c5"] },
+      { "name": "Exchange Variation", "moves": ["e4", "e6", "d4", "d5", "exd5", "exd5"] },
+      { "name": "Classical Variation", "moves": ["e4", "e6", "d4", "d5", "Nc3", "Nf6"] },
+      { "name": "Tarrasch Variation", "moves": ["e4", "e6", "d4", "d5", "Nd2", "c5"] },
+      { "name": "Winawer Variation", "moves": ["e4", "e6", "d4", "d5", "Nc3", "Bb4"] }
+    ]
+  },
+  {
+    "id": "scandinavian-defense",
+    "eco": "B01",
+    "name": "Scandinavian Defense",
+    "summary": "An immediate challenge to 1.e4 with 1...d5, trading a central pawn early for quick piece development.",
+    "lines": [
+      { "name": "Main Line", "moves": ["e4", "d5", "exd5", "Qxd5", "Nc3", "Qa5", "d4", "Nf6"] },
+      { "name": "Modern Variation", "moves": ["e4", "d5", "exd5", "Nf6", "d4", "Nxd5", "Nf3", "Bg4"] },
+      { "name": "Portuguese Gambit", "moves": ["e4", "d5", "exd5", "Nf6", "Bb5+", "Bd7"] },
+      { "name": "Qa5 Main Line", "moves": ["e4", "d5", "exd5", "Qxd5", "Nc3", "Qa5", "Nf3", "Nf6"] }
+    ]
+  },
+  {
+    "id": "pirc-defense",
+    "eco": "B07",
+    "name": "Pirc Defense",
+    "summary": "A flexible hypermodern defence: let White build a centre, then strike back with pieces and a kingside fianchetto.",
+    "lines": [
+      { "name": "Classical Variation", "moves": ["e4", "d6", "d4", "Nf6", "Nc3", "g6", "Nf3", "Bg7"] },
+      { "name": "Austrian Attack", "moves": ["e4", "d6", "d4", "Nf6", "Nc3", "g6", "f4", "Bg7"] },
+      { "name": "Czech Variation", "moves": ["e4", "d6", "d4", "Nf6", "Nc3", "c6", "Nf3", "Bg4"] },
+      { "name": "2.Nf3 Variation", "moves": ["e4", "d6", "Nf3", "Nf6", "Nc3", "g6", "d4", "Bg7"] }
+    ]
+  },
+  {
+    "id": "queens-gambit-declined",
+    "eco": "D30",
+    "name": "Queen's Gambit Declined",
+    "summary": "A classical answer to 1.d4 with 1...d5 and 2...e6: solid in the centre and rich in positional plans.",
+    "lines": [
+      { "name": "Orthodox Variation", "moves": ["d4", "d5", "c4", "e6", "Nc3", "Nf6", "Bg5", "Be7"] },
+      { "name": "Orthodox Main Line", "moves": ["d4", "d5", "c4", "e6", "Nc3", "Nf6", "Nf3", "Be7", "Bg5", "O-O"] },
+      { "name": "Exchange Variation", "moves": ["d4", "d5", "c4", "e6", "Nc3", "Nf6", "cxd5", "exd5"] },
+      { "name": "Semi-Tarrasch", "moves": ["d4", "d5", "c4", "e6", "Nc3", "Nf6", "Nf3", "c5"] },
+      { "name": "Tartakower Variation", "moves": ["d4", "d5", "c4", "e6", "Nc3", "Nf6", "Bg5", "h6"] }
+    ]
+  },
+  {
+    "id": "kings-indian-defense",
+    "eco": "E60",
+    "name": "King's Indian Defense",
+    "summary": "A dynamic defence to 1.d4: concede space, fianchetto the bishop and attack the centre later with ...e5 or ...c5.",
+    "lines": [
+      { "name": "Classical Variation", "moves": ["d4", "Nf6", "c4", "g6", "Nc3", "Bg7", "e4", "d6", "Nf3", "O-O"] },
+      { "name": "Fianchetto Variation", "moves": ["d4", "Nf6", "c4", "g6", "Nf3", "Bg7", "g3", "O-O", "Bg2", "d6"] },
+      { "name": "Sämisch Variation", "moves": ["d4", "Nf6", "c4", "g6", "Nc3", "Bg7", "e4", "d6", "f3", "O-O"] },
+      { "name": "Four Pawns Attack", "moves": ["d4", "Nf6", "c4", "g6", "Nc3", "Bg7", "e4", "d6", "f4", "O-O"] },
+      { "name": "Sämisch Panno", "moves": ["d4", "Nf6", "c4", "g6", "Nc3", "Bg7", "e4", "d6", "f3", "e5"] }
+    ]
+  },
+  {
+    "id": "italian-game",
+    "eco": "C50",
+    "name": "Italian Game",
+    "summary": "A classical 1.e4 e5 opening: develop quickly with Bc4, control the centre and build a kingside attack.",
+    "lines": [
+      { "name": "Giuoco Piano", "moves": ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "c3", "Nf6"] },
+      { "name": "Giuoco Pianissimo", "moves": ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "d3", "Nf6"] },
+      { "name": "Two Knights Defense", "moves": ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "Ng5", "d5"] },
+      { "name": "Two Knights Modern", "moves": ["e4", "e5", "Nf3", "Nc6", "Bc4", "Nf6", "d3", "Bc5"] },
+      { "name": "Evans Gambit", "moves": ["e4", "e5", "Nf3", "Nc6", "Bc4", "Bc5", "b4", "Bxb4"] }
+    ]
+  },
+  {
+    "id": "ruy-lopez",
+    "eco": "C65",
+    "name": "Ruy Lopez",
+    "summary": "The Spanish Game: pressure the c6 knight with Bb5 and fight for the centre with c3 and d4.",
+    "lines": [
+      { "name": "Morphy Defense", "moves": ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7"] },
+      { "name": "Closed Main Line", "moves": ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Ba4", "Nf6", "O-O", "Be7", "Re1", "b5", "Bb3", "d6"] },
+      { "name": "Berlin Defense", "moves": ["e4", "e5", "Nf3", "Nc6", "Bb5", "Nf6", "O-O", "Nxe4"] },
+      { "name": "Exchange Variation", "moves": ["e4", "e5", "Nf3", "Nc6", "Bb5", "a6", "Bxc6", "dxc6"] },
+      { "name": "Steinitz Defense", "moves": ["e4", "e5", "Nf3", "Nc6", "Bb5", "d6", "d4", "Bd7"] }
+    ]
+  },
+  {
+    "id": "london-system",
+    "eco": "D02",
+    "name": "London System",
+    "summary": "A reliable 1.d4 system: develop with Bf4, build a solid pawn triangle and play for a kingside initiative.",
+    "lines": [
+      { "name": "Main Line", "moves": ["d4", "Nf6", "Nf3", "g6", "Bf4", "Bg7"] },
+      { "name": "vs 1...d5", "moves": ["d4", "d5", "Nf3", "Nf6", "Bf4", "e6"] },
+      { "name": "vs 1...c5", "moves": ["d4", "c5", "Nf3", "Nf6", "Bf4", "cxd4"] },
+      { "name": "vs 1...d5 Symmetrical", "moves": ["d4", "d5", "Bf4", "Nf6", "Nf3", "e6"] },
+      { "name": "vs King's Indian Setup", "moves": ["d4", "Nf6", "Nf3", "g6", "Bf4", "Bg7", "e3", "d6"] }
+    ]
+  },
+  {
+    "id": "queens-gambit",
+    "eco": "D06",
+    "name": "Queen's Gambit",
+    "summary": "Offer the c-pawn to deflect Black's d-pawn, then develop smoothly and aim for the centre.",
+    "lines": [
+      { "name": "Queen's Gambit Accepted", "moves": ["d4", "d5", "c4", "dxc4", "Nf3", "Nf6", "e3", "e6", "Bxc4", "c5"] },
+      { "name": "QGA Main Line", "moves": ["d4", "d5", "c4", "dxc4", "e3", "Nf6", "Bxc4", "e6", "Nf3", "c5"] },
+      { "name": "Chigorin Defense", "moves": ["d4", "d5", "c4", "Nc6", "Nf3", "Bg4"] },
+      { "name": "Marshall Defense", "moves": ["d4", "d5", "c4", "Nf6", "cxd5", "Nxd5"] }
+    ]
+  },
+  {
+    "id": "scotch-game",
+    "eco": "C45",
+    "name": "Scotch Game",
+    "summary": "A direct 1.e4 e5 opening: open the centre with d4 early and rely on active piece play.",
+    "lines": [
+      { "name": "Classical Variation", "moves": ["e4", "e5", "Nf3", "Nc6", "d4", "exd4", "Nxd4", "Bc5"] },
+      { "name": "Mieses Variation", "moves": ["e4", "e5", "Nf3", "Nc6", "d4", "exd4", "Nxd4", "Nf6", "Nxc6", "bxc6"] },
+      { "name": "Schmidt Variation", "moves": ["e4", "e5", "Nf3", "Nc6", "d4", "exd4", "Nxd4", "Qh4"] },
+      { "name": "Bishop Check", "moves": ["e4", "e5", "Nf3", "Nc6", "d4", "exd4", "Nxd4", "Bb4", "c3", "Bc5"] },
+      { "name": "Qxd4 Variation", "moves": ["e4", "e5", "Nf3", "Nc6", "d4", "exd4", "Qxd4", "Nf6"] }
+    ]
+  }
+]
