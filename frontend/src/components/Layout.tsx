@@ -37,6 +37,9 @@ export function Layout() {
             <NavLink to="/u/demo/drills" className={navClass}>
               Drills
             </NavLink>
+            <NavLink to="/u/demo/openings" className={navClass}>
+              Openings
+            </NavLink>
             <button
               type="button"
               onClick={toggle}

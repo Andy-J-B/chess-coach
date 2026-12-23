@@ -6,14 +6,19 @@ import {
   fetchJob,
   fetchMistakes,
   fetchMoveExplanation,
+  fetchOpeningBookMoves,
+  fetchOpenings,
   fetchScenarioQueue,
   fetchSkills,
   fetchSummary,
   fetchWeaknesses,
   generateScenarios,
+  playOpeningMove,
+  startOpening,
   submitAttempt,
   syncUser,
 } from "./client";
+import type { OpeningColor } from "./client";
 
 export function useSyncUser() {
   return useMutation({ mutationFn: (username: string) => syncUser(username) });
@@ -128,5 +133,58 @@ export function useMoveExplanation(moveId: number | null) {
     queryKey: ["move-explanation", moveId],
     queryFn: () => fetchMoveExplanation(moveId as number),
     enabled: moveId !== null,
+  });
+}
+
+export function useOpenings() {
+  return useQuery({
+    queryKey: ["openings"],
+    queryFn: () => fetchOpenings(),
+  });
+}
+
+export function useStartOpening() {
+  return useMutation({
+    mutationFn: ({
+      openingId,
+      playerColor,
+      avoidUci,
+    }: {
+      openingId: string;
+      playerColor: OpeningColor;
+      avoidUci?: string | null;
+    }) => startOpening(openingId, playerColor, avoidUci),
+  });
+}
+
+export function usePlayOpeningMove() {
+  return useMutation({
+    mutationFn: ({
+      openingId,
+      playerColor,
+      historyUci,
+      moveUci,
+      avoidUci,
+    }: {
+      openingId: string;
+      playerColor: OpeningColor;
+      historyUci: string[];
+      moveUci: string;
+      avoidUci?: string | null;
+    }) => playOpeningMove(openingId, { playerColor, historyUci, moveUci, avoidUci }),
+  });
+}
+
+export function useOpeningBookMoves() {
+  return useMutation({
+    mutationFn: ({
+      openingId,
+      playerColor,
+      historyUci,
+    }: {
+      openingId: string;
+      playerColor: OpeningColor;
+      historyUci: string[];
+    }) => fetchOpeningBookMoves(openingId, playerColor, historyUci),
   });
 }

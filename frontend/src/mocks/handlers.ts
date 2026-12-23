@@ -15,6 +15,13 @@ import {
   publicScenario,
   resetMockState,
 } from "./data";
+import {
+  MockOpeningError,
+  mockListOpenings,
+  mockOpeningHint,
+  mockPlayOpeningMove,
+  mockStartOpening,
+} from "./openings";
 
 const problem = (status: number, code: string, detail: string) =>
   HttpResponse.json(
@@ -24,6 +31,44 @@ const problem = (status: number, code: string, detail: string) =>
 
 export const handlers = [
   http.get("*/api/health", () => HttpResponse.json({ status: "ok", db: true, stockfish: true })),
+
+  http.get("*/api/openings", () => HttpResponse.json(mockListOpenings())),
+
+  http.post("*/api/openings/:openingId/start", async ({ params, request }) => {
+    const body = (await request.json()) as components["schemas"]["OpeningStartRequest"];
+    try {
+      return HttpResponse.json(mockStartOpening(String(params.openingId), body));
+    } catch (error) {
+      if (error instanceof MockOpeningError) {
+        return problem(error.status, error.code, error.message);
+      }
+      throw error;
+    }
+  }),
+
+  http.post("*/api/openings/:openingId/moves", async ({ params, request }) => {
+    const body = (await request.json()) as components["schemas"]["OpeningMoveRequest"];
+    try {
+      return HttpResponse.json(mockPlayOpeningMove(String(params.openingId), body));
+    } catch (error) {
+      if (error instanceof MockOpeningError) {
+        return problem(error.status, error.code, error.message);
+      }
+      throw error;
+    }
+  }),
+
+  http.post("*/api/openings/:openingId/hint", async ({ params, request }) => {
+    const body = (await request.json()) as components["schemas"]["OpeningHintRequest"];
+    try {
+      return HttpResponse.json(mockOpeningHint(String(params.openingId), body));
+    } catch (error) {
+      if (error instanceof MockOpeningError) {
+        return problem(error.status, error.code, error.message);
+      }
+      throw error;
+    }
+  }),
 
   http.post("*/api/users/:username/sync", ({ params }) => {
     if (String(params.username).toLowerCase() === "unknown") {

@@ -27,4 +27,16 @@ test("demo sync, dashboard, review and drills", async ({ page }) => {
   await page.getByLabel("Move in UCI or SAN notation").fill("e2e4");
   await page.getByRole("button", { name: "Play" }).click();
   await expect(page.getByText(/Correct: that is one of the engine's top moves/)).toBeVisible();
+
+  await page.goto("/u/demo/openings");
+  await expect(page.getByRole("heading", { name: "Openings", exact: true })).toBeVisible();
+  await expect(page.getByRole("img", { name: "Opening trainer board" })).toBeVisible();
+  await page.getByLabel("Move in UCI or SAN notation").fill("a3");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByText(/not in the Caro-Kann Defense book/)).toBeVisible();
+  await page.getByLabel("Move in UCI or SAN notation").fill("e4");
+  await page.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(page.getByText(/e4 is in the Caro-Kann Defense book/)).toBeVisible();
+  await page.getByRole("button", { name: "Reveal book moves" }).click();
+  await expect(page.getByRole("note", { name: "Book moves" })).toBeVisible();
 });

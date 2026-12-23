@@ -17,6 +17,13 @@ export type EngineMoveResponse = components["schemas"]["EngineMoveResponse"];
 export type EngineEvaluationResponse = components["schemas"]["EngineEvaluationResponse"];
 export type EngineLineOut = components["schemas"]["EngineLineOut"];
 export type PlayedMoveAssessment = components["schemas"]["PlayedMoveAssessment"];
+export type OpeningSummary = components["schemas"]["OpeningSummary"];
+export type OpeningList = components["schemas"]["OpeningList"];
+export type OpeningMove = components["schemas"]["OpeningMove"];
+export type OpeningState = components["schemas"]["OpeningState"];
+export type OpeningMoveResponse = components["schemas"]["OpeningMoveResponse"];
+export type OpeningHintResponse = components["schemas"]["OpeningHintResponse"];
+export type OpeningColor = "white" | "black";
 
 export const API_URL = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
@@ -198,6 +205,58 @@ export function fetchEngineEvaluation(fen: string, move?: string) {
   return unwrap(
     api.POST("/api/engine/evaluate", {
       body: { fen, move: move ?? null },
+    }),
+  );
+}
+
+export function fetchOpenings() {
+  return unwrap(api.GET("/api/openings"));
+}
+
+export function startOpening(
+  openingId: string,
+  playerColor: OpeningColor,
+  avoidUci?: string | null,
+) {
+  return unwrap(
+    api.POST("/api/openings/{opening_id}/start", {
+      params: { path: { opening_id: openingId } },
+      body: { player_color: playerColor, avoid_uci: avoidUci ?? null },
+    }),
+  );
+}
+
+export function playOpeningMove(
+  openingId: string,
+  body: {
+    playerColor: OpeningColor;
+    historyUci: string[];
+    moveUci: string;
+    avoidUci?: string | null;
+  },
+) {
+  return unwrap(
+    api.POST("/api/openings/{opening_id}/moves", {
+      params: { path: { opening_id: openingId } },
+      body: {
+        player_color: body.playerColor,
+        history_uci: body.historyUci,
+        move_uci: body.moveUci,
+        avoid_uci: body.avoidUci ?? null,
+      },
+    }),
+  );
+}
+
+export function fetchOpeningBookMoves(
+  openingId: string,
+  playerColor: OpeningColor,
+  historyUci: string[],
+) {
+  return unwrap(
+    api.POST("/api/openings/{opening_id}/hint", {
+      params: { path: { opening_id: openingId } },
+      body: { player_color: playerColor, history_uci: historyUci },
     }),
   );
 }
