@@ -48,8 +48,8 @@ def _seed_game(factory, user_id: int, uuid: str, **fields) -> Game:
             user_result=fields.pop("user_result", "win"),
             white_username="testuser",
             black_username="opponent",
-            white_rating=1500,
-            black_rating=1520,
+            white_rating=fields.pop("white_rating", 1500),
+            black_rating=fields.pop("black_rating", 1520),
             opening_name=fields.pop("opening_name", "Italian Game"),
             end_time=fields.pop("end_time", datetime.now(UTC)),
             **fields,
@@ -616,6 +616,117 @@ async def test_engine_evaluate_endpoint(api, monkeypatch) -> None:
     invalid = await client.post("/api/engine/evaluate", json={"fen": "not a fen"})
     assert invalid.status_code == 422
     assert invalid.json()["code"] == "validation_failed"
+
+
+async def test_play_ratings_use_latest_rated_game_and_time_classes(api) -> None:
+    client, factory = api
+    user = _seed_user(factory, "rateduser")
+    now = datetime.now(UTC)
+    _seed_game(
+        factory,
+        user.id,
+        "rapid-old",
+        rated=True,
+        time_class="rapid",
+        white_rating=1100,
+        black_rating=1090,
+        end_time=now - timedelta(days=3),
+    )
+    _seed_game(
+        factory,
+        user.id,
+        "blitz-latest",
+        rated=True,
+        time_class="blitz",
+        white_rating=1350,
+        black_rating=1330,
+        end_time=now - timedelta(hours=1),
+    )
+    _seed_game(
+        factory,
+        user.id,
+        "unrated-newer",
+        rated=False,
+        time_class="blitz",
+        white_rating=1900,
+        black_rating=1880,
+        end_time=now,
+    )
+    _seed_game(
+        factory,
+        user.id,
+        "blitz-older",
+        rated=True,
+        time_class="blitz",
+        white_rating=1200,
+        black_rating=1190,
+        end_time=now - timedelta(days=1),
+    )
+    _seed_game(
+        factory,
+        user.id,
+        "rapid-latest",
+        rated=True,
+        time_class="rapid",
+        user_color="black",
+        white_rating=1400,
+        black_rating=1325,
+        end_time=now - timedelta(days=2),
+    )
+
+    response = await client.get("/api/users/rateduser/play-ratings")
+    assert response.status_code == 200
+    body = response.json()
+    assert body["latest_rated"]["rating"] == 1350
+    assert body["latest_rated"]["time_class"] == "blitz"
+    by_class = {item["time_class"]: item["rating"] for item in body["by_time_class"]}
+    assert by_class == {"rapid": 1325, "blitz": 1350}
+
+    missing = await client.get("/api/users/nobody/play-ratings")
+    assert missing.status_code == 404
+
+
+async def test_opponent_move_endpoint_is_stateless_seeded_and_legal(api, monkeypatch) -> None:
+    from app.api.routers import engine as engine_router
+    from app.core.types import EngineLine, EvalScore
+
+    client, _ = api
+    start = chess.Board().fen()
+    monkeypatch.setattr(
+        engine_router,
+        "_analyse_opponent",
+        lambda fen, target: [
+            EngineLine(rank=1, score=EvalScore(cp=50), pv_uci=["e2e4"]),
+            EngineLine(rank=2, score=EvalScore(cp=-300), pv_uci=["g2g4"]),
+        ],
+    )
+
+    first = await client.post(
+        "/api/engine/opponent-move",
+        json={"fen": start, "target_elo": 1200, "seed": "game-seed-1"},
+    )
+    again = await client.post(
+        "/api/engine/opponent-move",
+        json={"fen": start, "target_elo": 1200, "seed": "game-seed-1"},
+    )
+    assert first.status_code == 200
+    assert first.json() == again.json()
+    body = first.json()
+    board = chess.Board(start)
+    assert chess.Move.from_uci(body["uci"]) in board.legal_moves
+    assert body["target_elo"] == 1200
+    assert body["policy_version"] == "elo-softmax-v1"
+
+    invalid_target = await client.post(
+        "/api/engine/opponent-move",
+        json={"fen": start, "target_elo": 100, "seed": "game-seed-1"},
+    )
+    assert invalid_target.status_code == 422
+    short_seed = await client.post(
+        "/api/engine/opponent-move",
+        json={"fen": start, "target_elo": 1200, "seed": "short"},
+    )
+    assert short_seed.status_code == 422
 
 
 def test_openapi_snapshot_matches_committed_schema() -> None:

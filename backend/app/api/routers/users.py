@@ -6,13 +6,15 @@ import importlib
 from typing import Any, cast
 
 from fastapi import APIRouter, Depends, Query, Request, Response
-from sqlalchemy import select, tuple_
+from sqlalchemy import case, select, tuple_
 from sqlalchemy.orm import Session
 
 from app.api.deps import SyncRateLimiter, decode_cursor, encode_cursor, require_user
 from app.api.fallbacks import profile_summary
 from app.api.schemas import (
     GameList,
+    PlayRating,
+    PlayRatingsResponse,
     ProfileSummaryResponse,
     ScenarioGenerateRequest,
     ScenarioGenerateResponse,
@@ -100,6 +102,52 @@ def list_games(
         else None
     )
     return GameList(items=[game_summary(game) for game in rows], next_cursor=next_cursor)
+
+
+PLAY_RATING_TIME_CLASSES = ("rapid", "blitz", "bullet", "daily")
+
+
+def _latest_rated(
+    session: Session, user_id: int, time_class: str | None = None
+) -> PlayRating | None:
+    rating = case(
+        (Game.user_color == "white", Game.white_rating),
+        else_=Game.black_rating,
+    )
+    stmt = select(Game, rating).where(
+        Game.user_id == user_id,
+        Game.rated.is_(True),
+        Game.end_time.is_not(None),
+        rating.is_not(None),
+    )
+    if time_class is not None:
+        stmt = stmt.where(Game.time_class == time_class)
+    row = session.execute(stmt.order_by(Game.end_time.desc(), Game.id.desc()).limit(1)).first()
+    if row is None:
+        return None
+    game, user_rating = row
+    return PlayRating(
+        game_id=game.id,
+        rating=int(user_rating),
+        time_class=game.time_class,
+        end_time=game.end_time,
+    )
+
+
+@router.get("/users/{username}/play-ratings", response_model=PlayRatingsResponse)
+def play_ratings(username: str, session: Session = Depends(get_session)) -> PlayRatingsResponse:
+    """Rating snapshots for the approximate-strength opponent picker."""
+
+    user = _user(session, username)
+    by_time_class = [
+        snapshot
+        for time_class in PLAY_RATING_TIME_CLASSES
+        if (snapshot := _latest_rated(session, user.id, time_class)) is not None
+    ]
+    return PlayRatingsResponse(
+        latest_rated=_latest_rated(session, user.id),
+        by_time_class=by_time_class,
+    )
 
 
 @router.get("/users/{username}/skills", response_model=SkillsResponse)

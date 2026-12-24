@@ -1570,6 +1570,134 @@
         "title": "OpeningSummary",
         "type": "object"
       },
+      "OpponentMoveRequest": {
+        "properties": {
+          "fen": {
+            "minLength": 1,
+            "title": "Fen",
+            "type": "string"
+          },
+          "seed": {
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Seed",
+            "type": "string"
+          },
+          "target_elo": {
+            "maximum": 3000.0,
+            "minimum": 400.0,
+            "title": "Target Elo",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "fen",
+          "target_elo",
+          "seed"
+        ],
+        "title": "OpponentMoveRequest",
+        "type": "object"
+      },
+      "OpponentMoveResponse": {
+        "properties": {
+          "fen": {
+            "title": "Fen",
+            "type": "string"
+          },
+          "policy_version": {
+            "title": "Policy Version",
+            "type": "string"
+          },
+          "san": {
+            "title": "San",
+            "type": "string"
+          },
+          "target_elo": {
+            "title": "Target Elo",
+            "type": "integer"
+          },
+          "uci": {
+            "title": "Uci",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uci",
+          "san",
+          "fen",
+          "target_elo",
+          "policy_version"
+        ],
+        "title": "OpponentMoveResponse",
+        "type": "object"
+      },
+      "PlayRating": {
+        "properties": {
+          "end_time": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "End Time"
+          },
+          "game_id": {
+            "title": "Game Id",
+            "type": "integer"
+          },
+          "rating": {
+            "title": "Rating",
+            "type": "integer"
+          },
+          "time_class": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Time Class"
+          }
+        },
+        "required": [
+          "game_id",
+          "rating"
+        ],
+        "title": "PlayRating",
+        "type": "object"
+      },
+      "PlayRatingsResponse": {
+        "properties": {
+          "by_time_class": {
+            "items": {
+              "$ref": "#/components/schemas/PlayRating"
+            },
+            "title": "By Time Class",
+            "type": "array"
+          },
+          "latest_rated": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlayRating"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "by_time_class"
+        ],
+        "title": "PlayRatingsResponse",
+        "type": "object"
+      },
       "PlayedMoveAssessment": {
         "properties": {
           "best_san": {
@@ -2208,6 +2336,47 @@
           }
         },
         "summary": "Engine Move",
+        "tags": [
+          "engine"
+        ]
+      }
+    },
+    "/api/engine/opponent-move": {
+      "post": {
+        "operationId": "opponent_move_api_engine_opponent_move_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpponentMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpponentMoveResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Opponent Move",
         "tags": [
           "engine"
         ]
@@ -2879,6 +3048,49 @@
         "summary": "List Mistakes",
         "tags": [
           "review"
+        ]
+      }
+    },
+    "/api/users/{username}/play-ratings": {
+      "get": {
+        "description": "Rating snapshots for the approximate-strength opponent picker.",
+        "operationId": "play_ratings_api_users__username__play_ratings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "username",
+            "required": true,
+            "schema": {
+              "title": "Username",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayRatingsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Play Ratings",
+        "tags": [
+          "users"
         ]
       }
     },

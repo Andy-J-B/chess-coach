@@ -157,6 +157,21 @@ class HintResponse(BaseModel):
     hint: str
 
 
+class OpponentMoveRequest(BaseModel):
+    fen: str = Field(min_length=1)
+    target_elo: int = Field(ge=400, le=3000)
+    seed: str = Field(min_length=8, max_length=128)
+
+
+class OpponentMoveResponse(BaseModel):
+    uci: str
+    san: str
+    fen: str
+    """Position after the opponent's move."""
+    target_elo: int
+    policy_version: str
+
+
 class EngineMoveRequest(BaseModel):
     fen: str = Field(min_length=1)
 
@@ -201,6 +216,18 @@ class EngineEvaluationResponse(BaseModel):
     depth: int
     lines: list[EngineLineOut]
     played: PlayedMoveAssessment | None = None
+
+
+class PlayRating(BaseModel):
+    game_id: int
+    rating: int
+    time_class: str | None = None
+    end_time: datetime | None = None
+
+
+class PlayRatingsResponse(BaseModel):
+    latest_rated: PlayRating | None = None
+    by_time_class: list[PlayRating]
 
 
 class HealthResponse(BaseModel):

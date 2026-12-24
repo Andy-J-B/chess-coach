@@ -8,6 +8,7 @@ import chess
 from fastapi import APIRouter
 
 from app.analysis.engine_pool import EnginePool
+from app.analysis.opponent import candidate_width, select_opponent_move
 from app.analysis.play import (
     assess_played_move,
     best_evaluation,
@@ -23,6 +24,8 @@ from app.api.schemas import (
     EngineLineOut,
     EngineMoveRequest,
     EngineMoveResponse,
+    OpponentMoveRequest,
+    OpponentMoveResponse,
     PlayedMoveAssessment,
 )
 from app.core.config import settings
@@ -34,6 +37,7 @@ PLAY_MULTIPV = 3
 
 _POOL_LOCK = threading.Lock()
 _POOL: EnginePool | None = None
+_OPPONENT_POOL: EnginePool | None = None
 
 
 def _engine_pool() -> EnginePool:
@@ -44,10 +48,45 @@ def _engine_pool() -> EnginePool:
         return _POOL
 
 
+def _opponent_pool() -> EnginePool:
+    """A separate pool: opponent search settings never affect shared analysis."""
+
+    global _OPPONENT_POOL
+    with _POOL_LOCK:
+        if _OPPONENT_POOL is None:
+            _OPPONENT_POOL = EnginePool()
+        return _OPPONENT_POOL
+
+
 def _analyse(fen: str, multipv: int = 1) -> list[EngineLine]:
     # Interactive play must be reproducible across consecutive requests; clear
     # the engine's transposition table so hash history cannot reorder close lines.
     return _engine_pool().analyse(fen, settings.analysis.depth, multipv, fresh=True)
+
+
+def _analyse_opponent(fen: str, target_elo: int) -> list[EngineLine]:
+    return _opponent_pool().analyse(
+        fen,
+        settings.analysis.depth,
+        candidate_width(target_elo),
+        fresh=True,
+    )
+
+
+@router.post("/engine/opponent-move", response_model=OpponentMoveResponse)
+def opponent_move(body: OpponentMoveRequest) -> OpponentMoveResponse:
+    board = parse_playable_board(body.fen)
+    lines = _analyse_opponent(board.fen(), body.target_elo)
+    choice = select_opponent_move(board, lines, body.target_elo, body.seed)
+    san = board.san(choice.move)
+    board.push(choice.move)
+    return OpponentMoveResponse(
+        uci=choice.move.uci(),
+        san=san,
+        fen=board.fen(),
+        target_elo=choice.target_elo,
+        policy_version=choice.policy_version,
+    )
 
 
 @router.post("/engine/move", response_model=EngineMoveResponse)
