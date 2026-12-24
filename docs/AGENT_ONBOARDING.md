@@ -120,6 +120,8 @@ The implementation follows the build order in `docs/00`:
 | 12 | incremental sync/coverage/focus | `app/ingestion`, `app/jobs`, sync status API | `docs/12-sync-lifecycle-and-coverage.md` |
 | 13 | OpenRouter coach provider (other providers planned) | `app/coach/client.py` | `docs/13-llm-provider-abstraction.md`, `progress/13-openrouter-provider.md` |
 | 14 | drill feedback/"why" explanations | `app/scenarios`, `DrillsPage` | `docs/14-drill-feedback-and-explanations.md` |
+| 18 | openings trainer | `app/openings`, `OpeningsPage` | `progress/18-openings-trainer.md` |
+| 19 | approximate-strength AI opponent | `app/analysis/opponent.py`, `PlayPage` | `docs/19-rated-ai-opponent.md` |
 
 Plan docs are authoritative over this file. If they disagree, follow the plan
 doc and update this onboarding note.
