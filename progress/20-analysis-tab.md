@@ -23,7 +23,10 @@
     book name.
   - **Continue vs Stockfish** switches to the configured AI opponent from the
     viewed position with the game's earlier moves in the move history and a
-    **Back to analysis** exit.
+    **Back to analysis** exit. Its inline opponent-strength control lets the
+    player set an approximate rating (for example 1100) or use full-strength
+    Stockfish for that continuation; full-strength analysis stays visible
+    either way.
   - **Drill this motif**, **Try this position again** and the Chess.com link
     stay available in the coach panel/actions.
 

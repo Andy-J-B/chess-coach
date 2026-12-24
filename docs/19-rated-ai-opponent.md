@@ -19,7 +19,10 @@ to reproduce a person's style, time-pressure errors, or exact Chess.com Elo.
   and starts from the standard position.
 - **Continuation boards use the saved setting.** Drills, openings and Revisit
   resolve the setting once when the board mounts and keep that target for the
-  game.
+  game. The Analysis page's **Continue vs Stockfish** panel also exposes an
+  inline strength control: start from the saved approximate target, edit the
+  rating (for example 1100), or switch that continuation to full-strength
+  Stockfish.
 - **No clock.** There are no draw offers, rating changes or clocks.
 - **Preferences are browser-local.** They are stored per username and are not
   synced across devices until accounts/settings exist.
@@ -40,8 +43,12 @@ Derived sources allow an offset from -200 to +400 in steps of 50. Derived
 targets are resolved again for each new game, so a later sync changes the next
 opponent. A source with no matching rated game asks for a custom target.
 
-Continuation boards have no setup UI. If lookup fails or the source has no
-rating, they visibly fall back to the saved custom target (1200 by default).
+Most continuation boards have no setup UI and use the saved target directly. If
+lookup fails or the source has no rating, they visibly fall back to the saved
+custom target (1200 by default). The Analysis page continuation panel shows the
+resolved target and lets the player override it or choose full-strength
+Stockfish for that continuation; changing strength restarts from the viewed
+position.
 
 ## Opponent strength
 
@@ -84,5 +91,6 @@ analysis sidebar requests that separately.
 - API tests cover stateless retries, request validation and rating selection
   (latest rated, by class, excluding unrated games).
 - Frontend tests cover default/time-class/custom resolution, persistence,
-  starting a game, keeping full-strength analysis visible, and continuation
-  boards sharing the setting.
+  starting a game, keeping full-strength analysis visible, continuation boards
+  sharing the setting, and the Analysis page's inline approximate-rating and
+  full-strength continuation choices.

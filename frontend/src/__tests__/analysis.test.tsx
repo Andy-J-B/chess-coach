@@ -1,11 +1,28 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { Chess } from "chess.js";
 import { http, HttpResponse } from "msw";
 import { describe, expect, it } from "vitest";
 import { mockGames } from "@/mocks/data";
 import { server } from "@/mocks/server";
 import { AnalysisPage } from "@/pages/AnalysisPage";
 import { renderRoute } from "@/test/utils";
+
+function firstLegalMove(fen: string) {
+  const board = new Chess(fen);
+  const legal = board.moves({ verbose: true });
+  const chosen = legal[0];
+  const played = board.move({
+    from: chosen.from,
+    to: chosen.to,
+    promotion: chosen.promotion ?? "q",
+  });
+  return {
+    uci: `${played.from}${played.to}${played.promotion ?? ""}`,
+    san: played.san,
+    fen: board.fen(),
+  };
+}
 
 function renderAnalysis(route = "/u/demo/analysis") {
   return renderRoute(<AnalysisPage />, {
@@ -111,6 +128,78 @@ describe("Analysis tab", () => {
 
     await user.click(screen.getByRole("button", { name: "Back to analysis" }));
     expect(await screen.findByRole("img", { name: "Position after move 2" })).toBeInTheDocument();
+  });
+
+  it("continues from a past game at a configured approximate rating", async () => {
+    const user = userEvent.setup();
+    let requestedTarget: number | null = null;
+    server.use(
+      http.post("*/api/engine/opponent-move", async ({ request }) => {
+        const body = (await request.json()) as { fen: string; target_elo: number };
+        requestedTarget = body.target_elo;
+        return HttpResponse.json({
+          ...firstLegalMove(body.fen),
+          target_elo: body.target_elo,
+          policy_version: "elo-softmax-v1",
+        });
+      }),
+    );
+    renderAnalysis();
+
+    await screen.findByText("10 games");
+    await screen.findByRole("img", { name: "Position after move 1" });
+    await user.click(screen.getByRole("button", { name: "Next move" }));
+    await user.click(screen.getByRole("button", { name: "Continue vs Stockfish" }));
+
+    const ratingInput = await screen.findByLabelText("Continuation approximate rating");
+    await waitFor(() => expect(ratingInput).toHaveValue(1350));
+    await user.clear(ratingInput);
+    await user.type(ratingInput, "1100{Enter}");
+
+    expect(await screen.findByText("Opponent: Approx. 1100")).toBeInTheDocument();
+    expect(screen.getByText("Analysis: full-strength Stockfish")).toBeInTheDocument();
+
+    const moveInput = screen.getByLabelText("Move in UCI or SAN notation");
+    await user.type(moveInput, "Nf3{Enter}");
+    await waitFor(() => expect(requestedTarget).toBe(1100));
+    expect(await screen.findByText(/last: AI/)).toBeInTheDocument();
+  });
+
+  it("lets a past game continuation use full-strength Stockfish", async () => {
+    const user = userEvent.setup();
+    let opponentCalls = 0;
+    let engineCalls = 0;
+    server.use(
+      http.post("*/api/engine/opponent-move", () => {
+        opponentCalls += 1;
+        return HttpResponse.json({}, { status: 500 });
+      }),
+      http.post("*/api/engine/move", async ({ request }) => {
+        engineCalls += 1;
+        const body = (await request.json()) as { fen: string };
+        return HttpResponse.json({
+          ...firstLegalMove(body.fen),
+          score: { cp: 0, mate: null },
+          depth: 16,
+        });
+      }),
+    );
+    renderAnalysis();
+
+    await screen.findByText("10 games");
+    await screen.findByRole("img", { name: "Position after move 1" });
+    await user.click(screen.getByRole("button", { name: "Next move" }));
+    await user.click(screen.getByRole("button", { name: "Continue vs Stockfish" }));
+    await screen.findByRole("img", { name: "Continue vs Stockfish board" });
+
+    await user.selectOptions(screen.getByLabelText("Continuation opponent strength"), "full");
+    expect(await screen.findByText("Opponent: full-strength Stockfish")).toBeInTheDocument();
+
+    const moveInput = screen.getByLabelText("Move in UCI or SAN notation");
+    await user.type(moveInput, "Nf3{Enter}");
+    await waitFor(() => expect(engineCalls).toBe(1));
+    expect(opponentCalls).toBe(0);
+    expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
   });
 
   it("filters games by time class", async () => {

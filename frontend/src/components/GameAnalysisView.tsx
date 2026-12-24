@@ -9,13 +9,193 @@ import { EvalBar } from "@/components/EvalBar";
 import { EvalGraph } from "@/components/EvalGraph";
 import { Loading } from "@/components/Loading";
 import { MoveList } from "@/components/MoveList";
-import { PlayVsStockfish } from "@/components/PlayVsStockfish";
+import { PlayVsStockfish, type PlayedMove } from "@/components/PlayVsStockfish";
 import { TagChip } from "@/components/TagChip";
-import { orientationFor, oppositeOrientation } from "@/lib/board";
+import { useConfiguredOpponent } from "@/hooks/useConfiguredOpponent";
+import { orientationFor, oppositeOrientation, type Orientation } from "@/lib/board";
 import { formatEngineScore } from "@/lib/engine";
 import { matchOpening } from "@/lib/openingMatch";
+import {
+  clampTarget,
+  FALLBACK_TARGET_ELO,
+  MAX_TARGET_ELO,
+  MIN_TARGET_ELO,
+  newGameSeed,
+} from "@/lib/opponent";
 
 const START_FEN = new Chess().fen();
+
+function parseRatingInput(text: string): number | null {
+  if (text.trim() === "") {
+    return null;
+  }
+  const value = Number(text);
+  return Number.isFinite(value) ? clampTarget(value) : null;
+}
+
+type AnalysisContinuationProps = {
+  initialFen: string;
+  startFen: string;
+  initialMoves: PlayedMove[];
+  playerColor: Orientation;
+  username: string;
+  selectedPly: number;
+  totalMoves: number;
+  onExit: () => void;
+};
+
+function AnalysisContinuation({
+  initialFen,
+  startFen,
+  initialMoves,
+  playerColor,
+  username,
+  selectedPly,
+  totalMoves,
+  onExit,
+}: AnalysisContinuationProps) {
+  const configured = useConfiguredOpponent(username);
+  const [mode, setMode] = useState<"approximate" | "full">("approximate");
+  const [committedTarget, setCommittedTarget] = useState<number | null>(null);
+  const [ratingText, setRatingText] = useState("");
+  const [seed, setSeed] = useState(() => newGameSeed());
+
+  useEffect(() => {
+    if (committedTarget !== null || configured.loading) {
+      return;
+    }
+    const initial = configured.targetElo ?? FALLBACK_TARGET_ELO;
+    setCommittedTarget(initial);
+    setRatingText(String(initial));
+  }, [committedTarget, configured.loading, configured.targetElo]);
+
+  const parsedRating = parseRatingInput(ratingText);
+  const applyRating = () => {
+    if (parsedRating === null) {
+      if (committedTarget !== null) {
+        setRatingText(String(committedTarget));
+      }
+      return;
+    }
+    setRatingText(String(parsedRating));
+    if (parsedRating !== committedTarget) {
+      setCommittedTarget(parsedRating);
+      setSeed(newGameSeed());
+    }
+  };
+
+  const strengthLabel =
+    committedTarget !== null && committedTarget === configured.targetElo
+      ? configured.basisLabel || "Configured target"
+      : "Custom target";
+
+  return (
+    <div className="space-y-3">
+      <div className="card space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold">Opponent strength</h2>
+          <p className="mt-1 text-sm text-ink-muted">
+            Continuing from move {selectedPly} of {totalMoves}. You play{" "}
+            <span className="font-medium capitalize">{playerColor}</span>; earlier moves are kept in
+            the move history.
+          </p>
+          <p className="mt-1 text-xs text-ink-muted">
+            Opponent strength only changes how Stockfish replies. Top plays and move ratings stay
+            full-strength Stockfish. Changing strength restarts this continuation.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm">
+            <span className="block text-xs text-ink-muted">Opponent</span>
+            <select
+              aria-label="Continuation opponent strength"
+              className="mt-1 rounded-lg border border-white/15 bg-surface px-3 py-2 text-sm"
+              value={mode}
+              onChange={(event) => setMode(event.target.value === "full" ? "full" : "approximate")}
+            >
+              <option value="approximate">Approximate rating</option>
+              <option value="full">Full-strength Stockfish</option>
+            </select>
+          </label>
+          {mode === "approximate" ? (
+            <>
+              <label className="text-sm">
+                <span className="block text-xs text-ink-muted">Approximate rating</span>
+                <input
+                  aria-label="Continuation approximate rating"
+                  type="number"
+                  min={MIN_TARGET_ELO}
+                  max={MAX_TARGET_ELO}
+                  step={50}
+                  value={ratingText}
+                  onChange={(event) => setRatingText(event.target.value)}
+                  onBlur={applyRating}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter") {
+                      event.preventDefault();
+                      applyRating();
+                    }
+                  }}
+                  disabled={configured.loading && committedTarget === null}
+                  className="mt-1 w-36 rounded-lg border border-white/15 bg-surface px-3 py-2 text-sm"
+                />
+              </label>
+              <button
+                type="button"
+                className="btn-secondary text-xs"
+                onClick={applyRating}
+                disabled={parsedRating === null || parsedRating === committedTarget}
+              >
+                Apply rating
+              </button>
+            </>
+          ) : null}
+        </div>
+        {mode === "approximate" ? (
+          configured.loading && committedTarget === null ? (
+            <p className="text-xs text-ink-muted" aria-live="polite">
+              Looking up your saved opponent strength…
+            </p>
+          ) : committedTarget !== null ? (
+            <p className="text-xs text-ink-muted">
+              Opponent: Approx. {committedTarget} · {strengthLabel}. Limited to {MIN_TARGET_ELO}–
+              {MAX_TARGET_ELO}.
+            </p>
+          ) : null
+        ) : (
+          <p className="text-xs text-ink-muted">
+            Opponent: full-strength Stockfish. Every reply is Stockfish&apos;s top move at full
+            strength.
+          </p>
+        )}
+      </div>
+      {mode === "full" ? (
+        <PlayVsStockfish
+          key="full-strength"
+          initialFen={initialFen}
+          startFen={startFen}
+          initialMoves={initialMoves}
+          playerColor={playerColor}
+          label="Continue vs Stockfish board"
+          onExit={onExit}
+          exitLabel="Back to analysis"
+        />
+      ) : committedTarget !== null ? (
+        <PlayVsStockfish
+          key={`approximate:${committedTarget}:${seed}`}
+          initialFen={initialFen}
+          startFen={startFen}
+          initialMoves={initialMoves}
+          playerColor={playerColor}
+          opponent={{ targetElo: committedTarget, seed }}
+          label="Continue vs Stockfish board"
+          onExit={onExit}
+          exitLabel="Back to analysis"
+        />
+      ) : null}
+    </div>
+  );
+}
 
 function uciArrow(uci: string | null | undefined, color: string): [string, string, string] | null {
   if (!uci || uci.length < 4) {
@@ -360,24 +540,17 @@ export function GameAnalysisView({
       </div>
 
       {continuing ? (
-        <div className="space-y-3">
-          <div className="card text-sm text-ink-muted">
-            Continuing from move {selectedPly} of {moves.length}. You play{" "}
-            <span className="font-medium capitalize">{game.data.user_color}</span>; the configured
-            AI opponent replies automatically. Earlier moves are kept in the move history.
-          </div>
-          <PlayVsStockfish
-            key={`${gameId}:${selectedPly}`}
-            initialFen={fen}
-            startFen={moves[0]?.fen_before ?? fen}
-            initialMoves={continueMoves}
-            playerColor={orientationFor(game.data.user_color)}
-            label="Continue vs Stockfish board"
-            username={username}
-            onExit={() => setContinuing(false)}
-            exitLabel="Back to analysis"
-          />
-        </div>
+        <AnalysisContinuation
+          key={`${gameId}:${selectedPly}`}
+          initialFen={fen}
+          startFen={moves[0]?.fen_before ?? fen}
+          initialMoves={continueMoves}
+          playerColor={orientationFor(game.data.user_color)}
+          username={username}
+          selectedPly={selectedPly}
+          totalMoves={moves.length}
+          onExit={() => setContinuing(false)}
+        />
       ) : (
         <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_320px]">
           <section className="space-y-4">
