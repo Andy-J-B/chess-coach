@@ -1,14 +1,15 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ApiError } from "@/api/client";
 import { useJob, useSyncUser } from "@/api/queries";
 import { ErrorBanner } from "@/components/ErrorBanner";
 import { ProgressStepper } from "@/components/ProgressStepper";
-
-const USERNAME_KEY = "chess-helper-username";
+import { USERNAME_KEY } from "@/lib/username";
 
 export function HomePage() {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [username, setUsername] = useState(() => localStorage.getItem(USERNAME_KEY) ?? "");
   const [jobId, setJobId] = useState<number | null>(null);
   const sync = useSyncUser();
@@ -18,9 +19,14 @@ export function HomePage() {
     if (job.data?.status === "done" && jobId !== null) {
       const normalized = username.trim().toLowerCase();
       localStorage.setItem(USERNAME_KEY, normalized);
+      // The games/skills/weaknesses queries were likely cached moments before
+      // the sync finished; force them to refetch so new games show immediately.
+      void queryClient.invalidateQueries({
+        predicate: (query) => query.queryKey[0] !== "job",
+      });
       navigate(`/u/${normalized}`);
     }
-  }, [job.data?.status, jobId, navigate, username]);
+  }, [job.data?.status, jobId, navigate, queryClient, username]);
 
   const start = (name: string) => {
     const normalized = name.trim().toLowerCase();
