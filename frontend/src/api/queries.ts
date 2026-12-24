@@ -38,10 +38,10 @@ export function useJob(jobId: number | null) {
   });
 }
 
-export function useGames(username: string, timeClass?: string) {
+export function useGames(username: string, timeClass?: string, limit = 50) {
   return useQuery({
-    queryKey: ["games", username, timeClass ?? "all"],
-    queryFn: () => fetchGames(username, { limit: 50, time_class: timeClass }),
+    queryKey: ["games", username, timeClass ?? "all", limit],
+    queryFn: () => fetchGames(username, { limit, time_class: timeClass }),
     enabled: Boolean(username),
   });
 }

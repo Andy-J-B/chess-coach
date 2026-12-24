@@ -108,7 +108,7 @@ export function AnalysisPage() {
   const scope = SCOPES.includes(scopeParam as (typeof SCOPES)[number])
     ? (scopeParam as (typeof SCOPES)[number])
     : "all";
-  const games = useGames(username, scope === "all" ? undefined : scope);
+  const games = useGames(username, scope === "all" ? undefined : scope, 10);
   const items = games.data?.items ?? [];
   const analysed = items.filter((game) => game.analysis_depth != null).length;
   const accuracies = items
@@ -166,7 +166,7 @@ export function AnalysisPage() {
           </Link>
           <h1 className="text-2xl font-bold">Analysis</h1>
           <p className="text-sm text-ink-muted">
-            Your last 50 games, evaluated move-by-move with Stockfish. Pick a game to see the full
+            Most recent 10 games, evaluated move-by-move with Stockfish. Pick a game to see the full
             analysis, study its opening, drill the mistakes, or keep playing from any position.
           </p>
         </div>
@@ -214,7 +214,7 @@ export function AnalysisPage() {
         <div className="card text-center">
           <h2 className="text-lg font-semibold">No analysed games yet</h2>
           <p className="mt-2 text-sm text-ink-muted">
-            Sync your Chess.com account to fetch your last 50 games and run Stockfish over them.
+            Sync your Chess.com account to fetch your recent games and run Stockfish over them.
           </p>
           <Link to="/" className="btn-primary mt-4">
             Sync games

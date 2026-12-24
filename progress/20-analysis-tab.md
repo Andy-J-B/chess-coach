@@ -3,7 +3,7 @@
 ## Inline game analysis and feature actions — done
 
 - The main **Games** tab is now **Analysis** (`/u/:username/analysis`; the old
-  `/games` route remains as an alias). It lists the last 50 games in a
+  `/games` route remains as an alias). It lists the most recent 10 games in a
   selectable sidebar and loads the selected game's analysis inline instead of
   navigating to a separate page.
 - Selecting a game updates `?game=<id>`; stepping through moves updates
@@ -30,6 +30,8 @@
 ### Files
 
 - `frontend/src/pages/AnalysisPage.tsx` — game list + inline analysis shell.
+  Requested with `limit=10`; the dashboard's recent-games card keeps its own
+  limit.
 - `frontend/src/components/GameAnalysisView.tsx` — shared analysis view used by
   both the Analysis tab and `/games/:id`.
 - `frontend/src/lib/openingMatch.ts`, `frontend/src/lib/engine.ts` — opening
