@@ -45,7 +45,15 @@ test("demo sync, dashboard, review and drills", async ({ page }) => {
   await page.getByLabel("Move in UCI or SAN notation").fill("exd5");
   await page.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.getByText(/exd5 is in the Caro-Kann Defense book/)).toBeVisible();
-  await page.getByRole("button", { name: "Continue vs Stockfish" }).click();
+  await page.getByRole("button", { name: "Continue vs AI" }).click();
   await expect(page.getByRole("img", { name: "Opening continuation board" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Stockfish's top plays" })).toBeVisible();
+
+  await page.goto("/u/demo/play");
+  await expect(page.getByRole("heading", { name: "Play", exact: true })).toBeVisible();
+  await expect(page.getByText("Approx. 1350")).toBeVisible();
+  await page.getByRole("button", { name: "Start game" }).click();
+  await expect(page.getByRole("img", { name: "Play vs AI board" })).toBeVisible();
+  await expect(page.getByText("Opponent: Approx. 1350").first()).toBeVisible();
+  await expect(page.getByText("Analysis: full-strength Stockfish")).toBeVisible();
 });
