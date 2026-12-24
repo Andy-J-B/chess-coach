@@ -3,6 +3,9 @@ import { lazy, Suspense } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { Layout } from "@/components/Layout";
 
+const AnalysisPage = lazy(() =>
+  import("@/pages/AnalysisPage").then((module) => ({ default: module.AnalysisPage })),
+);
 const DashboardPage = lazy(() =>
   import("@/pages/DashboardPage").then((module) => ({ default: module.DashboardPage })),
 );
@@ -11,9 +14,6 @@ const DrillsPage = lazy(() =>
 );
 const GameReviewPage = lazy(() =>
   import("@/pages/GameReviewPage").then((module) => ({ default: module.GameReviewPage })),
-);
-const GamesPage = lazy(() =>
-  import("@/pages/GamesPage").then((module) => ({ default: module.GamesPage })),
 );
 const HomePage = lazy(() =>
   import("@/pages/HomePage").then((module) => ({ default: module.HomePage })),
@@ -61,7 +61,8 @@ export function App() {
             <Route element={<Layout />}>
               <Route index element={<HomePage />} />
               <Route path="u/:username" element={<DashboardPage />} />
-              <Route path="u/:username/games" element={<GamesPage />} />
+              <Route path="u/:username/analysis" element={<AnalysisPage />} />
+              <Route path="u/:username/games" element={<AnalysisPage />} />
               <Route path="u/:username/review" element={<ReviewPage />} />
               <Route path="u/:username/revisit" element={<RevisitPage />} />
               <Route path="u/:username/drills" element={<DrillsPage />} />

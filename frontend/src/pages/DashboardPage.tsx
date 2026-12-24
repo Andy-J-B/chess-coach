@@ -210,7 +210,7 @@ export function DashboardPage() {
           <section className="card">
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-semibold">Recent games</h2>
-              <Link to={`/u/${username}/games`} className="text-xs text-accent hover:underline">
+              <Link to={`/u/${username}/analysis`} className="text-xs text-accent hover:underline">
                 All game analysis →
               </Link>
             </div>

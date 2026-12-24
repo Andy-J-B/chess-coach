@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import {
+  fetchEngineEvaluation,
   fetchGame,
   fetchGames,
   fetchHint,
@@ -50,6 +51,16 @@ export function useGame(gameId: number | null) {
     queryKey: ["game", gameId],
     queryFn: () => fetchGame(gameId as number),
     enabled: gameId !== null && Number.isFinite(gameId),
+  });
+}
+
+export function useEngineEvaluation(fen: string | null) {
+  return useQuery({
+    queryKey: ["engine-eval", fen],
+    queryFn: () => fetchEngineEvaluation(fen as string),
+    enabled: Boolean(fen),
+    staleTime: Number.POSITIVE_INFINITY,
+    retry: false,
   });
 }
 

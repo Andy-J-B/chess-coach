@@ -13,6 +13,7 @@ import { DrillMoveHistory } from "@/components/DrillMoveHistory";
 import { useConfiguredOpponent } from "@/hooks/useConfiguredOpponent";
 import { orientationFor, oppositeOrientation, type Orientation } from "@/lib/board";
 import { applyUci, parseMoveInput } from "@/lib/chessMoves";
+import { formatEngineScore } from "@/lib/engine";
 import { newGameSeed } from "@/lib/opponent";
 
 export type PlayedMove = {
@@ -130,19 +131,6 @@ const CLASSIFICATION_LABELS: Record<string, string> = {
   mistake: "Mistake",
   blunder: "Blunder",
 };
-
-function formatEngineScore(
-  score: { cp: number; mate?: number | null },
-  color: Orientation,
-): string {
-  if (score.mate != null) {
-    const mate = color === "white" ? score.mate : -score.mate;
-    const moves = Math.max(1, Math.ceil(Math.abs(mate) / 2));
-    return `${mate >= 0 ? "+" : "-"}M${moves}`;
-  }
-  const cp = (color === "white" ? score.cp : -score.cp) / 100;
-  return `${cp >= 0 ? "+" : ""}${cp.toFixed(2)}`;
-}
 
 function assessmentMessage(assessment: PlayedMoveAssessment): string {
   if (assessment.played_best) {

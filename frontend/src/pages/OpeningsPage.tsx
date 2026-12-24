@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import type { OpeningColor } from "@/api/client";
 import { useOpenings } from "@/api/queries";
 import { ErrorBanner } from "@/components/ErrorBanner";
@@ -10,11 +10,28 @@ const COLORS: OpeningColor[] = ["white", "black"];
 
 export function OpeningsPage() {
   const { username = "demo" } = useParams();
+  const [searchParams] = useSearchParams();
   const openings = useOpenings();
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [playerColor, setPlayerColor] = useState<OpeningColor>("white");
+  const openingParam = searchParams.get("opening");
+  const colorParam = searchParams.get("color");
+  const [selectedId, setSelectedId] = useState<string | null>(openingParam);
+  const [playerColor, setPlayerColor] = useState<OpeningColor>(
+    colorParam === "black" ? "black" : "white",
+  );
   const items = openings.data?.items ?? [];
   const selected = items.find((item) => item.id === selectedId) ?? items[0] ?? null;
+
+  useEffect(() => {
+    if (openingParam) {
+      setSelectedId(openingParam);
+    }
+  }, [openingParam]);
+
+  useEffect(() => {
+    if (colorParam) {
+      setPlayerColor(colorParam === "black" ? "black" : "white");
+    }
+  }, [colorParam]);
 
   return (
     <div className="space-y-6">

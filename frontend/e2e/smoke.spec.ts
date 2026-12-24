@@ -57,3 +57,25 @@ test("demo sync, dashboard, review and drills", async ({ page }) => {
   await expect(page.getByText("Opponent: Approx. 1350").first()).toBeVisible();
   await expect(page.getByText("Analysis: full-strength Stockfish")).toBeVisible();
 });
+
+test("analysis tab lists past games and shows game analysis with feature actions", async ({
+  page,
+}) => {
+  await page.goto("/u/demo/analysis");
+  await expect(page.getByRole("heading", { name: "Analysis", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /White vs RookRaider/ })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Stockfish lines" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Study this opening" })).toHaveAttribute(
+    "href",
+    "/u/demo/openings?opening=italian-game&color=white",
+  );
+
+  await page.getByRole("button", { name: /Black vs PawnStorm9/ }).click();
+  await expect(page.getByRole("heading", { name: /Black vs PawnStorm9/ })).toBeVisible();
+  await page.getByRole("button", { name: "Next move" }).click();
+  await expect(page.getByText(/Ply 2 \/ 20/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Continue vs Stockfish" }).click();
+  await expect(page.getByRole("img", { name: "Continue vs Stockfish board" })).toBeVisible();
+  await expect(page.getByText(/Continuing from move 2 of 20/)).toBeVisible();
+});

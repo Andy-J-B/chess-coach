@@ -25,8 +25,8 @@ export function Layout() {
             <NavLink to="/u/demo" className={navClass}>
               Dashboard
             </NavLink>
-            <NavLink to="/u/demo/games" className={navClass}>
-              Games
+            <NavLink to="/u/demo/analysis" className={navClass}>
+              Analysis
             </NavLink>
             <NavLink to="/u/demo/review" className={navClass}>
               Review

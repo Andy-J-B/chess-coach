@@ -138,6 +138,20 @@ describe("Openings trainer", () => {
     expect(screen.queryByRole("button", { name: "1... c5" })).not.toBeInTheDocument();
   });
 
+  it("preselects the opening and side from an analysis link", async () => {
+    renderRoute(<OpeningsPage />, {
+      route: "/u/demo/openings?opening=italian-game&color=black",
+      path: "/u/:username/openings",
+    });
+
+    expect(await screen.findByText("Italian Game", { selector: "h2" })).toBeInTheDocument();
+    expect(screen.getByText("as black")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Italian Game/ })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+  });
+
   it("continues a completed opening line against Stockfish and can return to the line", async () => {
     const user = userEvent.setup();
     renderOpenings();
