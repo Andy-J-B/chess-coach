@@ -95,7 +95,8 @@ export function RevisitPage() {
           </Link>
           <h1 className="text-2xl font-bold">Revisit</h1>
           <p className="text-sm text-ink-muted">
-            Go back to a costly position from your recent games and play on against Stockfish.
+            Go back to a costly position from your recent games and play on against your configured
+            AI opponent.
           </p>
         </div>
         <div className="flex flex-wrap gap-1" role="tablist" aria-label="Time class">
@@ -180,6 +181,7 @@ export function RevisitPage() {
                 initialFen={selectedMove.fen_before}
                 playerColor={orientationFor(game.data.user_color)}
                 label="Revisit board"
+                username={username}
               />
             ) : (
               <div className="card">
@@ -222,7 +224,7 @@ export function RevisitPage() {
                 </div>
                 <p className="mt-3 text-xs text-ink-muted">
                   You are playing from the position before your move. Try a better move and keep
-                  going against Stockfish.
+                  going against your configured AI opponent.
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Link

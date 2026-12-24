@@ -20,7 +20,7 @@ describe("Revisit", () => {
     const input = screen.getByLabelText("Move in UCI or SAN notation");
     await user.type(input, "a2a3{Enter}");
     expect(await screen.findByText(/6\. a3/)).toBeInTheDocument();
-    expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
+    expect(await screen.findByText(/last: AI/)).toBeInTheDocument();
     expect(
       screen.getByText(/You are playing from the position before your move/),
     ).toBeInTheDocument();

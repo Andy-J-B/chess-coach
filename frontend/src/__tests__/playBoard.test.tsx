@@ -8,6 +8,20 @@ import { PlayVsStockfish } from "@/components/PlayVsStockfish";
 import { server } from "@/mocks/server";
 
 describe("PlayVsStockfish", () => {
+  it("resolves the saved approximate-strength opponent for continuation boards", async () => {
+    localStorage.setItem(
+      "chess-helper:opponent:v1:demo",
+      JSON.stringify({ source: "rapid", offset: 100, customTarget: 1200, color: "white" }),
+    );
+    const board = new Chess();
+    board.move("e4");
+    render(<PlayVsStockfish initialFen={board.fen()} playerColor="white" username="demo" />);
+
+    expect(await screen.findByText("Opponent: Approx. 1410")).toBeInTheDocument();
+    expect(await screen.findByText(/last: AI/)).toBeInTheDocument();
+    expect(screen.getByText("Analysis: full-strength Stockfish")).toBeInTheDocument();
+  });
+
   it("accepts a human move and asks Stockfish to reply", async () => {
     const user = userEvent.setup();
     render(<PlayVsStockfish initialFen={new Chess().fen()} playerColor="white" />);

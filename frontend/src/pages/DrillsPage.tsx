@@ -333,7 +333,7 @@ export function DrillsPage() {
             </Link>
             <h1 className="text-2xl font-bold">Keep playing</h1>
             <p className="text-sm text-ink-muted">
-              Continuing from the final position of this drill against Stockfish.
+              Continuing from the final position of this drill against your configured AI opponent.
             </p>
           </div>
         </header>
@@ -347,6 +347,7 @@ export function DrillsPage() {
             player: "history",
           }))}
           label="Drill play board"
+          username={username}
           onExit={() => setPlayFromFen(null)}
           exitLabel="Back to drill"
         />

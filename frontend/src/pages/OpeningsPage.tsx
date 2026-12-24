@@ -111,6 +111,7 @@ export function OpeningsPage() {
               key={`${selected.id}:${playerColor}`}
               opening={selected}
               playerColor={playerColor}
+              username={username}
             />
           ) : null}
         </>

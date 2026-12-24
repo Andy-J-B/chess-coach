@@ -32,6 +32,31 @@ const problem = (status: number, code: string, detail: string) =>
 export const handlers = [
   http.get("*/api/health", () => HttpResponse.json({ status: "ok", db: true, stockfish: true })),
 
+  http.get("*/api/users/:username/play-ratings", () =>
+    HttpResponse.json({
+      latest_rated: {
+        game_id: 101,
+        rating: 1350,
+        time_class: "blitz",
+        end_time: "2026-12-01T19:00:00Z",
+      },
+      by_time_class: [
+        {
+          game_id: 102,
+          rating: 1310,
+          time_class: "rapid",
+          end_time: "2026-11-28T19:00:00Z",
+        },
+        {
+          game_id: 101,
+          rating: 1350,
+          time_class: "blitz",
+          end_time: "2026-12-01T19:00:00Z",
+        },
+      ],
+    }),
+  ),
+
   http.get("*/api/openings", () => HttpResponse.json(mockListOpenings())),
 
   http.post("*/api/openings/:openingId/start", async ({ params, request }) => {
@@ -224,6 +249,36 @@ export const handlers = [
       next_opponent_move: done ? null : scenario.solution_pv_uci[moves.length * 2 - 1],
       box: Math.min(5, moves.length + 1),
       due_at: new Date().toISOString(),
+    });
+  }),
+
+  http.post("*/api/engine/opponent-move", async ({ request }) => {
+    const body = (await request.json()) as components["schemas"]["OpponentMoveRequest"];
+    let board: Chess;
+    try {
+      board = new Chess(body.fen);
+    } catch {
+      return problem(422, "validation_failed", "Invalid FEN");
+    }
+    if (board.isGameOver()) {
+      return problem(422, "validation_failed", "Position is already over");
+    }
+    const legal = board.moves({ verbose: true });
+    if (!legal.length) {
+      return problem(422, "validation_failed", "Position is already over");
+    }
+    const chosen = legal[0];
+    const played = board.move({
+      from: chosen.from,
+      to: chosen.to,
+      promotion: chosen.promotion ?? "q",
+    });
+    return HttpResponse.json({
+      uci: `${played.from}${played.to}${played.promotion ?? ""}`,
+      san: played.san,
+      fen: board.fen(),
+      target_elo: body.target_elo,
+      policy_version: "elo-softmax-v1",
     });
   }),
 

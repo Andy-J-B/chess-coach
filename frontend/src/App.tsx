@@ -24,6 +24,9 @@ const NotFoundPage = lazy(() =>
 const OpeningsPage = lazy(() =>
   import("@/pages/OpeningsPage").then((module) => ({ default: module.OpeningsPage })),
 );
+const PlayPage = lazy(() =>
+  import("@/pages/PlayPage").then((module) => ({ default: module.PlayPage })),
+);
 const ReviewPage = lazy(() =>
   import("@/pages/ReviewPage").then((module) => ({ default: module.ReviewPage })),
 );
@@ -63,6 +66,7 @@ export function App() {
               <Route path="u/:username/revisit" element={<RevisitPage />} />
               <Route path="u/:username/drills" element={<DrillsPage />} />
               <Route path="u/:username/openings" element={<OpeningsPage />} />
+              <Route path="u/:username/play" element={<PlayPage />} />
               <Route path="games/:id" element={<GameReviewPage />} />
               <Route path="*" element={<NotFoundPage />} />
             </Route>

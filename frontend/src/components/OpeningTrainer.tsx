@@ -32,9 +32,11 @@ function lastCoachHistoryIndex(historyLength: number, playerColor: OpeningColor)
 export function OpeningTrainer({
   opening,
   playerColor,
+  username,
 }: {
   opening: OpeningSummary;
   playerColor: OpeningColor;
+  username?: string;
 }) {
   const [state, setState] = useState<OpeningState | null>(null);
   const [starting, setStarting] = useState(true);
@@ -280,7 +282,7 @@ export function OpeningTrainer({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-xs uppercase tracking-[0.2em] text-accent">
-                Opening trainer · Continue vs Stockfish
+                Opening trainer · Continue vs AI
               </p>
               <h2 className="mt-1 text-lg font-semibold">{opening.name}</h2>
               <p className="mt-1 text-xs text-ink-muted">{state.line_name}</p>
@@ -291,8 +293,8 @@ export function OpeningTrainer({
             </div>
           </div>
           <p className="mt-2 text-sm text-ink-muted">
-            The book line ended here. Keep playing from this position against Stockfish with
-            top-move analysis and move ratings.
+            The book line ended here. Keep playing from this position against your configured AI
+            opponent with full-strength top-move analysis and move ratings.
           </p>
         </div>
         <PlayVsStockfish
@@ -305,6 +307,7 @@ export function OpeningTrainer({
             player: "history",
           }))}
           label="Opening continuation board"
+          username={username}
           onExit={() => setContinuing(false)}
           exitLabel="Back to opening"
         />
@@ -383,7 +386,7 @@ export function OpeningTrainer({
                 className="btn-primary mt-2 text-xs"
                 onClick={() => setContinuing(true)}
               >
-                Continue vs Stockfish
+                Continue vs AI
               </button>
             </div>
           ) : null}

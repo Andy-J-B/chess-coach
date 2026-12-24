@@ -7,6 +7,7 @@ import {
   fetchMistakes,
   fetchMoveExplanation,
   fetchOpeningBookMoves,
+  fetchPlayRatings,
   fetchOpenings,
   fetchScenarioQueue,
   fetchSkills,
@@ -133,6 +134,14 @@ export function useMoveExplanation(moveId: number | null) {
     queryKey: ["move-explanation", moveId],
     queryFn: () => fetchMoveExplanation(moveId as number),
     enabled: moveId !== null,
+  });
+}
+
+export function usePlayRatings(username: string) {
+  return useQuery({
+    queryKey: ["play-ratings", username],
+    queryFn: () => fetchPlayRatings(username),
+    enabled: Boolean(username),
   });
 }
 

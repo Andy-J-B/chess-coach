@@ -3,14 +3,17 @@ import { Chess } from "chess.js";
 import {
   fetchEngineEvaluation,
   fetchEngineMove,
+  fetchOpponentMove,
   type EngineLineOut,
   type PlayedMoveAssessment,
 } from "@/api/client";
 import { Board } from "@/components/Board";
 import { ClassificationBadge } from "@/components/ClassificationBadge";
 import { DrillMoveHistory } from "@/components/DrillMoveHistory";
+import { useConfiguredOpponent } from "@/hooks/useConfiguredOpponent";
 import { orientationFor, oppositeOrientation, type Orientation } from "@/lib/board";
 import { applyUci, parseMoveInput } from "@/lib/chessMoves";
+import { newGameSeed } from "@/lib/opponent";
 
 export type PlayedMove = {
   uci: string;
@@ -33,6 +36,10 @@ type PlayVsStockfishProps = {
   label?: string;
   onExit?: () => void;
   exitLabel?: string;
+  /** Explicit locked opponent for a new game. */
+  opponent?: { targetElo: number; seed: string };
+  /** Resolve the saved approximate-strength opponent when no explicit one is given. */
+  username?: string;
 };
 
 function buildInitialHistory(
@@ -91,13 +98,17 @@ function branchStep(
   return { fens, moves, index: moves.length };
 }
 
-function gameOverMessage(board: Chess, playerColor: Orientation): string | null {
+function gameOverMessage(
+  board: Chess,
+  playerColor: Orientation,
+  opponentName: string,
+): string | null {
   if (!board.isGameOver()) {
     return null;
   }
   if (board.isCheckmate()) {
     const loser = board.turn() === "w" ? "white" : "black";
-    return loser === playerColor ? "Checkmate — Stockfish wins." : "Checkmate — you win!";
+    return loser === playerColor ? `Checkmate — ${opponentName} wins.` : "Checkmate — you win!";
   }
   if (board.isStalemate()) {
     return "Draw by stalemate.";
@@ -154,7 +165,14 @@ export function PlayVsStockfish({
   label = "Play vs Stockfish board",
   onExit,
   exitLabel = "Exit",
+  opponent,
+  username,
 }: PlayVsStockfishProps) {
+  const configured = useConfiguredOpponent(opponent ? undefined : username);
+  const targetElo = opponent?.targetElo ?? configured.targetElo;
+  const opponentName = targetElo === null ? "Stockfish" : "AI";
+  const opponentReady = Boolean(opponent) || !username || !configured.loading;
+  const seedRef = useRef(opponent?.seed ?? newGameSeed());
   const [history, setHistory] = useState<PlayHistory>(() =>
     buildInitialHistory(initialFen, startFen, initialMoves),
   );
@@ -187,6 +205,7 @@ export function PlayVsStockfish({
     analysisRequestIdRef.current += 1;
     analysisInFlightFenRef.current = null;
     assessmentRequestIdRef.current += 1;
+    seedRef.current = newGameSeed();
     setHistory(buildInitialHistory(initialFen, startFen, initialMoves));
     setThinking(false);
     setError(null);
@@ -217,7 +236,10 @@ export function PlayVsStockfish({
   const liveBoard = useMemo(() => new Chess(liveFen), [liveFen]);
   const sideToMove: Orientation = board.turn() === "w" ? "white" : "black";
   const orientation = flipped ? oppositeOrientation(playerColor) : orientationFor(playerColor);
-  const gameOver = useMemo(() => gameOverMessage(liveBoard, playerColor), [liveBoard, playerColor]);
+  const gameOver = useMemo(
+    () => gameOverMessage(liveBoard, playerColor, opponentName),
+    [liveBoard, playerColor, opponentName],
+  );
   const positionOver = board.isGameOver();
   const humanTurn = !positionOver && sideToMove === playerColor;
   const lastMove = history.index > 0 ? history.moves[history.index - 1] : null;
@@ -228,7 +250,7 @@ export function PlayVsStockfish({
     ? lastMove.player === "you"
       ? `You ${lastMove.san}`
       : lastMove.player === "stockfish"
-        ? `Stockfish ${lastMove.san}`
+        ? `${opponentName} ${lastMove.san}`
         : lastMove.san
     : null;
   const moveSans = useMemo(() => history.moves.map((move) => move.san), [history.moves]);
@@ -245,41 +267,48 @@ export function PlayVsStockfish({
       ? [[bestLine.uci.slice(0, 2), bestLine.uci.slice(2, 4), "#34d399"]]
       : [];
 
-  const requestEngineMove = useCallback(async (positionFen: string) => {
-    if (inFlightFenRef.current === positionFen) {
-      return;
-    }
-    const ticket = ++requestIdRef.current;
-    inFlightFenRef.current = positionFen;
-    setThinking(true);
-    setError(null);
-    try {
-      const result = await fetchEngineMove(positionFen);
-      if (requestIdRef.current !== ticket) {
+  const requestEngineMove = useCallback(
+    async (positionFen: string) => {
+      if (inFlightFenRef.current === positionFen) {
         return;
       }
-      inFlightFenRef.current = null;
-      setHistory((current) =>
-        appendStep(
-          current,
-          positionFen,
-          { uci: result.uci, san: result.san, player: "stockfish" },
-          result.fen,
-        ),
-      );
-      setThinking(false);
-    } catch (caught) {
-      if (requestIdRef.current !== ticket) {
-        return;
+      const ticket = ++requestIdRef.current;
+      inFlightFenRef.current = positionFen;
+      setThinking(true);
+      setError(null);
+      const seeded = seedRef.current;
+      try {
+        const result =
+          targetElo === null
+            ? await fetchEngineMove(positionFen)
+            : await fetchOpponentMove(positionFen, targetElo, seeded);
+        if (requestIdRef.current !== ticket) {
+          return;
+        }
+        inFlightFenRef.current = null;
+        setHistory((current) =>
+          appendStep(
+            current,
+            positionFen,
+            { uci: result.uci, san: result.san, player: "stockfish" },
+            result.fen,
+          ),
+        );
+        setThinking(false);
+      } catch (caught) {
+        if (requestIdRef.current !== ticket) {
+          return;
+        }
+        inFlightFenRef.current = null;
+        setThinking(false);
+        setError(caught instanceof Error ? caught.message : `${opponentName} could not move.`);
       }
-      inFlightFenRef.current = null;
-      setThinking(false);
-      setError(caught instanceof Error ? caught.message : "Stockfish could not move.");
-    }
-  }, []);
+    },
+    [targetElo, opponentName],
+  );
 
   useEffect(() => {
-    if (viewingPast || gameOver || thinking || error) {
+    if (!opponentReady || viewingPast || gameOver || thinking || error) {
       return;
     }
     const current = new Chess(fen);
@@ -291,7 +320,7 @@ export function PlayVsStockfish({
       return;
     }
     void requestEngineMove(fen);
-  }, [fen, viewingPast, gameOver, thinking, error, playerColor, requestEngineMove]);
+  }, [fen, viewingPast, gameOver, thinking, error, playerColor, opponentReady, requestEngineMove]);
 
   useEffect(() => {
     if (!shouldAnalyse || analyses[fen] || analysisInFlightFenRef.current === fen) {
@@ -421,15 +450,17 @@ export function PlayVsStockfish({
 
   const status = positionOver
     ? (gameOver ?? "This position is over.")
-    : thinking
-      ? "Stockfish is thinking…"
-      : humanTurn
-        ? viewingPast
-          ? "Play a new move from this position"
-          : "Your move"
-        : viewingPast
-          ? `Reviewing move ${history.index} of ${history.moves.length}`
-          : "Stockfish to move";
+    : !opponentReady
+      ? "Loading opponent strength…"
+      : thinking
+        ? `${opponentName} is thinking…`
+        : humanTurn
+          ? viewingPast
+            ? "Play a new move from this position"
+            : "Your move"
+          : viewingPast
+            ? `Reviewing move ${history.index} of ${history.moves.length}`
+            : `${opponentName} to move`;
 
   return (
     <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
@@ -476,7 +507,7 @@ export function PlayVsStockfish({
         <div className="card text-xs">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-ink-muted">
-              You play {playerColor}; Stockfish replies automatically.
+              You play {playerColor}; {opponentName} replies automatically.
             </p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="btn-secondary text-xs" onClick={resetPlay}>
@@ -498,6 +529,12 @@ export function PlayVsStockfish({
               {status}
             </span>
             {lastMoveLabel ? <span className="chip">last: {lastMoveLabel}</span> : null}
+            <span className="chip" title={configured.basisLabel || undefined}>
+              {targetElo === null
+                ? "Opponent: full-strength Stockfish"
+                : `Opponent: Approx. ${targetElo}`}
+            </span>
+            <span className="chip">Analysis: full-strength Stockfish</span>
           </div>
         </div>
       </div>

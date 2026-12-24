@@ -153,7 +153,7 @@ describe("Openings trainer", () => {
     }
 
     await screen.findByText("Line complete");
-    await user.click(screen.getByRole("button", { name: "Continue vs Stockfish" }));
+    await user.click(screen.getByRole("button", { name: "Continue vs AI" }));
 
     expect(
       await screen.findByRole("img", { name: "Opening continuation board" }),
@@ -166,12 +166,12 @@ describe("Openings trainer", () => {
     const continuationInput = screen.getByLabelText("Move in UCI or SAN notation");
     await waitFor(() => expect(continuationInput).toBeEnabled());
     await user.type(continuationInput, "Nf3{Enter}");
-    expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
+    expect(await screen.findByText(/last: AI/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "4. Nf3" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Back to opening" }));
     expect(await screen.findByText("Line complete")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Continue vs Stockfish" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Continue vs AI" })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: "Opening trainer board" })).toBeInTheDocument();
   });
 
@@ -194,12 +194,12 @@ describe("Openings trainer", () => {
     }
 
     await screen.findByText("Line complete");
-    await user.click(screen.getByRole("button", { name: "Continue vs Stockfish" }));
+    await user.click(screen.getByRole("button", { name: "Continue vs AI" }));
 
     expect(
       await screen.findByRole("img", { name: "Opening continuation board" }),
     ).toBeInTheDocument();
-    expect(await screen.findByText(/last: Stockfish/)).toBeInTheDocument();
+    expect(await screen.findByText(/last: AI/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "3... Bb4" })).toBeInTheDocument();
     const continuationInput = screen.getByLabelText("Move in UCI or SAN notation");
     await waitFor(() => expect(continuationInput).toBeEnabled());

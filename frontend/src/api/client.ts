@@ -14,6 +14,9 @@ export type SyncResponse = components["schemas"]["SyncResponse"];
 export type MistakeExample = components["schemas"]["MistakeExample"];
 export type MistakesResponse = components["schemas"]["MistakesResponse"];
 export type EngineMoveResponse = components["schemas"]["EngineMoveResponse"];
+export type OpponentMoveResponse = components["schemas"]["OpponentMoveResponse"];
+export type PlayRating = components["schemas"]["PlayRating"];
+export type PlayRatingsResponse = components["schemas"]["PlayRatingsResponse"];
 export type EngineEvaluationResponse = components["schemas"]["EngineEvaluationResponse"];
 export type EngineLineOut = components["schemas"]["EngineLineOut"];
 export type PlayedMoveAssessment = components["schemas"]["PlayedMoveAssessment"];
@@ -199,6 +202,22 @@ export function generateScenarios(username: string, count = 20) {
 
 export function fetchEngineMove(fen: string) {
   return unwrap(api.POST("/api/engine/move", { body: { fen } }));
+}
+
+export function fetchOpponentMove(fen: string, targetElo: number, seed: string) {
+  return unwrap(
+    api.POST("/api/engine/opponent-move", {
+      body: { fen, target_elo: targetElo, seed },
+    }),
+  );
+}
+
+export function fetchPlayRatings(username: string) {
+  return unwrap(
+    api.GET("/api/users/{username}/play-ratings", {
+      params: { path: { username } },
+    }),
+  );
 }
 
 export function fetchEngineEvaluation(fen: string, move?: string) {
